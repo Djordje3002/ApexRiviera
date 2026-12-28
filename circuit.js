@@ -276,7 +276,7 @@ function wall(batch,net,track,s,end,side){
  strip(9.96,-.12,9.96,.13,0x49454a,[.17,.74]);
  if(ad){
    strip(9.96,.13,9.96,1.21,0xffffff,[.69*lighting,lighting],
-     side>0?[7,face+4,1018,face+252]:[1018,face+4,7,face+252]);
+     side<0?[7,face+4,1018,face+252]:[1018,face+4,7,face+252]);
  }else{
    // Corrugated three-tier galvanized barriers.
    for(let j=0;j<3;j++){

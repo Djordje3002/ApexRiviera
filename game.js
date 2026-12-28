@@ -1,4 +1,4 @@
-import {createView} from './view.js';
+import {createView} from './view.js?v=2';
 import {createAudio} from './audio.js';
 import {track,L} from './track.js';
 import {race,step,standings,limit,clamp} from './race.js';
@@ -43,7 +43,7 @@ function table(){
  if(trial){
    const delta=world.ghost.delta(r.p.s,r.elapsed);
    $('place').textContent='TT';
-   $('order').innerHTML=delta===null?'':'<div class="row">Best <span>'+fmt(world.ghost.best)+'</span></div><div class="row" style="color:'+(delta<=0?'#cbff42':'#ff765f')+'">Δ '+fmtGap(delta)+'</div>';
+   $('order').innerHTML=delta===null?'':'<div class="row tt">Best <span>'+fmt(world.ghost.best)+'</span></div><div class="row" style="color:'+(delta<=0?'#cbff42':'#ff765f')+'">Δ '+fmtGap(delta)+'</div>';
    return;
  }
  const order=standings(r),pos=order.indexOf(r.p),index=clamp(pos-1,0,5);
@@ -145,7 +145,7 @@ addEventListener('keyup',e=>keys.delete(e.code));
 for(const b of document.querySelectorAll('[data-key]')){
  b.onpointerdown=e=>{
    b.setPointerCapture(e.pointerId);taps.set(b.dataset.key,e.pointerId);b.classList.add('active');
-   if(b.dataset.key==='KeyW')auto=false;
+   
  };
  b.onpointercancel=b.onpointerup=b.onlostpointercapture=e=>{
    if(taps.get(b.dataset.key)===e.pointerId){taps.delete(b.dataset.key);b.classList.remove('active')}

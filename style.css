@@ -23,14 +23,14 @@ nav button{background:#10131bb0;border:1px solid #ffffff38;width:42px;height:42p
 .eyebrow{gap:13px;font-size:clamp(10px,.84vw,14px);letter-spacing:.22em}
 .eyebrow i{display:inline-block;width:33px;height:12px;background:repeating-linear-gradient(90deg,var(--red) 0 8px,transparent 8px 11px);transform:skew(-26deg)}
 em{width:1px;height:1em;background:#ffffff70;transform:rotate(16deg);margin:0 .35em}
-h1,h2{margin:2.8vh 0 3.3vh;text-transform:uppercase;letter-spacing:-.069em;font-size:min(8.55vw,14.9vh);font-weight:1000;font-style:italic;line-height:.86;filter:drop-shadow(0 3px 15px #0002);transform:scaleX(1.07);transform-origin:left}
-h1 span{color:#ff402a;font-size:.744em;white-space:nowrap;display:inline-block;vertical-align:top;margin-top:.07em}
+h1,h2{margin:2.8vh 0 3.3vh;text-transform:uppercase;letter-spacing:-.069em;font-size:min(7.85vw,14.4vh);font-weight:1000;font-style:italic;line-height:.86;filter:drop-shadow(0 3px 15px #0002);transform:scaleX(1.07);transform-origin:left}
+h1 span{color:#ff402a;font-size:.715em;white-space:nowrap;display:inline-block;vertical-align:top;margin-top:.07em}
 .spec{gap:.56em;font-size:clamp(10px,.87vw,14px);letter-spacing:.11em;color:#dddfe3;margin-bottom:5vh}
 .spec strong{font-style:italic;font-size:1.37em;color:white;letter-spacing:0}
 .spec em{margin:0 .82em;height:1.4em}
 .actions{gap:10px}
-.actions button{background:#10131cbb;border:1px solid #fff5;border-radius:5px;height:clamp(47px,7vh,66px);padding:0 2em;font-size:clamp(12px,1vw,16px);font-weight:800;letter-spacing:.055em;gap:.78em;white-space:nowrap}
-.actions .primary{background:var(--red);border-color:var(--red);box-shadow:0 6px 28px #b5211038}
+.actions button{background:#10131cd4;border:1px solid #fff5;border-radius:5px;height:clamp(47px,7vh,66px);padding:0 2em;font-size:clamp(12px,1vw,16px);font-weight:800;letter-spacing:.055em;gap:.78em;white-space:nowrap}
+.actions .primary{background:#f23119;border-color:var(--red);box-shadow:0 6px 28px #b5211038}
 .primary span{font:500 1.8em Arial;line-height:1;margin-left:1em}
 @media(hover:hover){button:hover{background:#313844}.actions .primary:hover{background:#ff5d3e;transform:translateY(-2px)}}
 .keys{gap:6px;font-weight:600;letter-spacing:.04em;color:#fffe;font-size:10px;margin-top:3vh}
@@ -108,7 +108,7 @@ h2{font-size:clamp(33px,6vw,61px);margin:22px 0;line-height:1}
  #paints{gap:17px}.livery label{display:none}.keys{display:none}
 }
 @media(max-width:600px){
- .row{width:119px}.row span{display:none}
+ .row{width:119px}.row:not(.tt) span{display:none}.row.tt{width:138px}
  #lights{gap:7px;padding:10px}
  #lights i{width:20px;height:20px}
  #callout{top:calc(var(--top) + 51px);font-size:10px}

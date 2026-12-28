@@ -170,6 +170,18 @@ function makeGeometry(detail) {
     const pod=[[-.68,.407,.012,.019,s*.416],[-.551,.399,.205,.123,s*.446],[-.335,.363,.222,.189,s*.48],[.081,.351,.238,.208,s*.487],[.59,.325,.208,.176,s*.469],[.996,.272,.14,.128,s*.375],[1.43,.201,.107,.08,s*.271],[1.62,.174,.014,.034,s*.234]];
     loft('paint',pod,.56);
     const podSkin=profile(pod,.56);
+    // The sponsor decal follows the outer curve of the sculpted sidepod.
+    surface('sponsor',36,10,(u,v)=>{
+      const phase=s>0?0:.5;
+      const [x,y,z]=podSkin(phase+s*(v-.5)*.086, .275+(s>0?1-u:u)*.37);
+      return [x+s*.006,y,z,1,u,v];
+    });
+    // Twin pinstripes running from the radiator intake to the tail.
+    for(const width of [.115,.141])surface('carbon',2,36,(u,v)=>{
+      const [x,y,z]=podSkin((s>0?0:.5)-s*(width+u*(width===.115?.021:.009)),.18+v*.58);
+      return [x+s*.004,y-.004,z];
+    });
+
     surface('accent',1,30,(u,v)=>{
       const [x,y,z]=podSkin(.25+s*(.1+.035*u+.168*v*v),v);
       return [x+s*.004,y+.004,z];
@@ -362,6 +374,14 @@ function materials(){
   const carbon=metal(0x20232c,.31,.42);
   const tyre=metal(0xffffff,.594,.024,{map:map(2048,1024,slickMap)});
   return {metal,plain,carbon,carbonFlap:carbon,front:tyre,rear:tyre,
+    sponsor:plain(0xffffff,{alphaTest:.43,toneMapped:false,map:map(1024,192,(c,w,h)=>{
+      c.save();c.translate(65,10);c.transform(1,0,-.28,1,0,0);
+      for(let k=0;k<3;k++){c.fillStyle=['#121822','#fff','#fff'][k];c.fillRect(20+64*k,12,46,149)}
+      c.restore();
+      c.fillStyle='#13161c';c.font='italic 900 191px Arial';c.lineWidth=7;
+      c.strokeStyle='rgba(0,0,0,.35)';c.strokeText('APEX',262,161,695);
+      c.fillStyle='#fff';c.fillText('APEX',262,161,695);
+    })}),
     yellow:metal(0xffde28,.3,.26),helmet:metal(0xffc315,.24,.16),
     silver:metal(0xc9d3da,.23,.73),chrome:metal(0x807a74,.25,.78),
     red:plain(0xff280e,{toneMapped:false}),intake:plain(0x05070b),

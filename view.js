@@ -1,9 +1,9 @@
 import * as T from './vendor/three.module.js';
 import {track,L} from './track.js';
-import {createCircuit} from './circuit.js';
+import {createCircuit} from './circuit.js?v=2';
 import {createRiviera} from './riviera.js';
-import {createFormula} from './formula.js';
-import {createGhost} from './ghost.js';
+import {createFormula} from './formula.js?v=2';
+import {createGhost} from './ghost.js?v=2';
 import {grid,clamp,gap} from './race.js';
 const {sin,cos,abs}=Math,lerp=T.MathUtils.lerp;
 function projectedShadow(){
@@ -113,15 +113,16 @@ export async function createView(canvas){
    const up=tv?1.19:1.58+.28*portrait+.0045*p.v;
    const racePos=position.clone().addScaledVector(front,-behind).addScaledVector(right,tv?0:-follow*.68);
    racePos.y+=up+shake;
-   const distance=6.72+portrait*1.93;
-   const angle=Math.min(.74+.115*sin(time*.29)+look*.15,Math.asin(6.35/distance));
+   const desktop=camera.aspect>1;
+   const distance=desktop?7.09+Math.max(0,1.74-camera.aspect)*1.9:6.72+portrait*1.93;
+   const angle=Math.min((desktop?.52:.68)+.105*sin(time*.29)+look*.10,Math.asin(6.35/distance));
    const gridPos=position.clone().addScaledVector(front,-cos(angle)*distance).addScaledVector(right,sin(angle)*distance);
-   gridPos.y+=1.16+.32*portrait+.09*sin(time*.51)+mouse.y*.1;
+   gridPos.y+=1.29+.32*portrait+.09*sin(time*.51)+mouse.y*.1;
    camera.position.copy(racePos).lerp(gridPos,open);
    const xPitch=tv?-.143:-.113+portrait*.008;
-   const wide=T.MathUtils.smoothstep(camera.aspect,.95,1.47);
+   const gridAim=desktop?.242+Math.min(.05,(camera.aspect-1.67)*.073):.021;
    camera.rotation.set(pitch+lerp(xPitch,-.096+portrait*.057,open),
-     -heading+lerp(-turn*(tv?2:5.6)-follow*(tv?.14:.062),angle+wide*.146+.021*(1-wide),open),
+     -heading+lerp(-turn*(tv?2:5.6)-follow*(tv?.14:.062),angle+gridAim,open),
      r.impact*.024*sin(time*67)-clamp(turn*p.v*.033,-.027,.027),'YXZ');
    camera.fov=lerp((tv?63:46)+portrait*6+p.v*.065+3.8*pull,39+portrait*19+10*(1-T.MathUtils.smoothstep(camera.aspect,1.04,1.70)),open);
    camera.updateProjectionMatrix();
