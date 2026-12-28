@@ -1,3 +1,4 @@
+import {lineAt,limit} from './race.js?v=3';
 import * as T from './vendor/three.module.js';
 
 // A single periodic texture stores aggregate, water distribution and two
@@ -47,11 +48,13 @@ const vertexShader = /* glsl */`
  #include <common>
  #include <fog_pars_vertex>
  attribute vec4 tyreLine;
+ attribute float targetSpeed;
  varying vec4 lineData;
+ varying float target;
  varying vec2 st;
  varying vec3 world;
  void main(){
-   lineData=tyreLine;
+   lineData=tyreLine;target=targetSpeed;
    st=uv;
    world=position;
    vec4 mvPosition=modelViewMatrix*vec4(position,1.);
@@ -63,10 +66,12 @@ const fragmentShader = /* glsl */`
  #include <common>
  #include <fog_pars_fragment>
  varying vec4 lineData;
+ varying float target;
  varying vec2 st;
  varying vec3 world;
  uniform sampler2D asphalt;
  uniform float lap;
+ uniform float carProgress,carSpeed,showLine;
  float mark(float d,float w,float px){
    return 1.-smoothstep(w-.5*px,w+.5*px+.001,abs(d));
  }
@@ -147,6 +152,17 @@ const fragmentShader = /* glsl */`
    vec3 halfDir=normalize(vec3(-.388,.283,-.878)+viewDir);
    float spec=pow(max(.001,halfDir.y),12.)*.19+pow(max(.001,halfDir.y),3.)*.078;
    color+=vec3(1.,.69,.38)*spec*(1.-shadow)*(.43+grit+.44*rough+.23*deposits);
+   float ahead=mod(st.y-carProgress+lap,lap);
+   float guideAlpha=showLine*smoothstep(4.,10.,ahead)*(1.-smoothstep(67.,110.,ahead));
+   if(guideAlpha>0. && abs(line)<1.6){
+     float excess=carSpeed-target;
+     vec3 ink=mix(vec3(.02,.86,.61),vec3(1.,.56,.018),smoothstep(-6.,.4,excess));
+     ink=mix(ink,vec3(1.,.038,.015),smoothstep(.4,4.,excess));
+     float chevron=mod(st.y+abs(line)*1.12,5.2)-2.6;
+     float stroke=mark(chevron,.46,px.y+.05)*mark(line,.85,px.x+.04);
+     float glow=1.-smoothstep(.1,1.4,abs(line));
+     color=mix(color,ink,guideAlpha*(.69*stroke+.085*glow));
+   }
    gl_FragColor=vec4(max(color,vec3(.001)),1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
@@ -391,7 +407,7 @@ function starter(group,batch,track){
 export function createCircuit(scene,track){
  const L=track.lengthMeters;
  const road=new T.ShaderMaterial({uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),
-   lap:{value:L},asphalt:{value:tarmacNoise()}},vertexShader,fragmentShader,fog:true});
+   lap:{value:L},carProgress:{value:0},carSpeed:{value:0},showLine:{value:0},asphalt:{value:tarmacNoise()}},vertexShader,fragmentShader,fog:true});
  const hardware=new T.MeshBasicMaterial({map:artwork(),vertexColors:true,side:T.DoubleSide});
  const wire=meshFabric();
  const sectors=[];
@@ -410,18 +426,18 @@ export function createCircuit(scene,track){
  const span=128;
  for(let start=0;start<L;start+=span){
    const end=Math.min(L,start+span),group=new T.Group(),batch=new Batch(),fence=new Batch();
-   const pos=[],uv=[],line=[],idx=[];
+   const pos=[],uv=[],line=[],targets=[],idx=[];
    const offsets=[-10.08,-8.17,-8.01,-7.17,-7.05,0,7.05,7.17,8.01,8.17,10.08];
    const stride=offsets.length;
    for(let s=start;s<=end;s++){
      const tangent=track(s+1).sub(track(s-1)).setY(0).normalize();
      const lateral=.42*tangent.z-tangent.x,along=-.42*tangent.x-tangent.z;
      const bend=T.MathUtils.smoothstep(Math.abs(track.curve(s)),.001,.013);
-     const ideal=4.6*Math.tanh(92*(track.curve(s)-.51*track.curve(s+68)-.51*track.curve(s-68)));
+     const ideal=lineAt(s),target=limit(s+5);
      for(let i=0;i<stride;i++){
        const x=offsets[i],h=(Math.abs(x)===7.17||Math.abs(x)===8.01)?.047*bend:0;
        const point=track(s,x,h);
-       pos.push(point.x,point.y,point.z);uv.push(x,s);line.push(ideal,bend,lateral,along);
+       pos.push(point.x,point.y,point.z);uv.push(x,s);line.push(ideal,bend,lateral,along);targets.push(target);
        if(i>0&&s>start){
          const j=(s-start)*stride+i;
          idx.push(j-stride-1,j-stride,j-1,j-1,j-stride,j);
@@ -435,12 +451,16 @@ export function createCircuit(scene,track){
    geo.setIndex(idx);
    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+   geo.setAttribute('targetSpeed',new T.Float32BufferAttribute(targets,1));
    geo.setAttribute('tyreLine',new T.Float32BufferAttribute(line,4));
    group.add(new T.Mesh(geo,road),batch.mesh(hardware),fence.mesh(wire));
    const mid=track((start+end)/2);
    sectors.push({group,mid});scene.add(group);
  }
- function update(s,time,lightCount=0){
+ function update(s,time,lightCount=0,speed=0,guide=false){
+   road.uniforms.carProgress.value=((s%L)+L)%L;
+   road.uniforms.carSpeed.value=speed;
+   road.uniforms.showLine.value=guide?1:0;
    const eye=track(s);
    for(const {group,mid} of sectors)group.visible=mid.distanceToSquared(eye)<650*650;
    lights.visible=track(8).distanceToSquared(eye)<625*625;

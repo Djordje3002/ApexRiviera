@@ -1,6 +1,6 @@
 // Mechanical sound design. All voices run on the Web Audio clock, independently
 // of render rate. No network requests or audio context before a user gesture.
-import {gap,clamp} from './race.js';
+import {gap,clamp} from './race.js?v=3';
 
 export function createAudio(){
   let ctx, rig, muted=false, unavailable=false, active=false;

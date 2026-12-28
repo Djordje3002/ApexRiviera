@@ -1,10 +1,10 @@
 import * as T from './vendor/three.module.js';
 import {track,L} from './track.js';
-import {createCircuit} from './circuit.js?v=2';
+import {createCircuit} from './circuit.js?v=3';
 import {createRiviera} from './riviera.js';
 import {createFormula} from './formula.js?v=2';
 import {createGhost} from './ghost.js?v=2';
-import {grid,clamp,gap} from './race.js';
+import {grid,clamp,gap} from './race.js?v=3';
 const {sin,cos,abs}=Math,lerp=T.MathUtils.lerp;
 function projectedShadow(){
  const c=document.createElement('canvas');c.width=256;c.height=512;
@@ -73,7 +73,7 @@ export async function createView(canvas){
  });
  const ghost=createGhost(scene);
  const paint=models[7].model.getObjectByName('paint').material;
- let quality=1,frames=0,slow=0,follow=0,pull=0,look=0;
+ let quality=1,frames=0,slow=0,follow=0,pull=0,look=0,bend=0;
  function resize(){
    camera.aspect=innerWidth/innerHeight;
    renderer.setPixelRatio(Math.min(1.8,devicePixelRatio,Math.sqrt(2550000/(innerWidth*innerHeight)))*quality);
@@ -86,7 +86,7 @@ export async function createView(canvas){
    const open=state==='lights'?1-T.MathUtils.smootherstep(time,0,1.75):menu?1:0;
    const position=track(s,p.x),front=new T.Vector3(sin(heading),0,-cos(heading));
    const right=new T.Vector3(cos(heading),0,sin(heading));
-   route.update(s,time,lights);city.update(s,time);
+   route.update(s,time,lights,p.v,state==='race'&&r.guide&&!r.rear);city.update(s,time);
    ghost.update(r.elapsed,trial&&state==='race',p);
    paint.color.setHex(p.color);
    for(const {g} of models)g.visible=false;
@@ -103,16 +103,18 @@ export async function createView(canvas){
      cast.position.set(.46*cos(a)+sin(a),.013,cos(a)-.46*sin(a));
    }
    const easing=1-Math.exp(-dt*6);
-   if(menu){follow=0;pull=0}
-   follow=lerp(follow,p.side*.059,easing);pull=lerp(pull,p.boost?1:0,easing);
+   if(menu){follow=0;pull=0;bend=0}
+   follow=lerp(follow,p.side*.05,1-Math.exp(-dt*9));pull=lerp(pull,p.boost?1:0,easing);
    look=lerp(look,mouse.x,1-Math.exp(-dt*2.4));
    const shake=(r.impact*.092+.024*r.shake)*sin(time*81)+.003*sin(time*49)*p.v/80;
-   const turn=track.curve(s+12);
+   const preview=10+p.v*.23;
+   bend=lerp(bend,.56*track.curve(s+preview)+.44*track.curve(s+preview+18),1-Math.exp(-dt*9));
+   const turn=bend;
    const tv=cam===1;
    const behind=tv?.19:6.52+portrait*1.75+p.v*.005+pull*.37;
    const up=tv?1.19:1.58+.28*portrait+.0045*p.v;
    const racePos=position.clone().addScaledVector(front,-behind).addScaledVector(right,tv?0:-follow*.68);
-   racePos.y+=up+shake;
+   racePos.y+=up+shake+.082*r.pressure;
    const desktop=camera.aspect>1;
    const distance=desktop?7.09+Math.max(0,1.74-camera.aspect)*1.9:6.72+portrait*1.93;
    const angle=Math.min((desktop?.52:.68)+.105*sin(time*.29)+look*.10,Math.asin(6.35/distance));
@@ -122,9 +124,15 @@ export async function createView(canvas){
    const xPitch=tv?-.143:-.113+portrait*.008;
    const gridAim=desktop?.242+Math.min(.05,(camera.aspect-1.67)*.073):.021;
    camera.rotation.set(pitch+lerp(xPitch,-.096+portrait*.057,open),
-     -heading+lerp(-turn*(tv?2:5.6)-follow*(tv?.14:.062),angle+gridAim,open),
+     -heading+lerp(-turn*(tv?4.5:7.5)-follow*(tv?.14:.062),angle+gridAim,open),
      r.impact*.024*sin(time*67)-clamp(turn*p.v*.033,-.027,.027),'YXZ');
    camera.fov=lerp((tv?63:46)+portrait*6+p.v*.065+3.8*pull,39+portrait*19+10*(1-T.MathUtils.smoothstep(camera.aspect,1.04,1.70)),open);
+   if(r.rear&&state==='race'){
+     camera.position.copy(position).addScaledVector(front,-2.5);
+     camera.position.y+=1.45;
+     camera.rotation.set(-pitch-.093,Math.PI-heading,0,'YXZ');
+     camera.fov=72+portrait*10;
+   }
    camera.updateProjectionMatrix();
    sky.position.copy(camera.position);
    renderer.render(scene,camera);

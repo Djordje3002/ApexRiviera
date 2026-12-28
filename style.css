@@ -134,3 +134,46 @@ h2{font-size:clamp(33px,6vw,61px);margin:22px 0;line-height:1}
 }
 
 #overlay,#overlay *{touch-action:pan-y}#overlay{align-content:safe center}
+
+.home .spec{margin-bottom:clamp(12px,2.8vh,30px)}
+.setup,.formats,.settings{display:flex;align-items:center;gap:9px}
+.setup{margin-bottom:clamp(12px,2.2vh,24px)}
+.formats,.difficulty,.settings button{border-radius:5px;border:1px solid #fff4;background:#080e1ccb}
+.formats{gap:1px;padding:3px}
+.difficulty{position:relative}
+.difficulty:after{content:"";position:absolute;right:13px;top:40%;border:solid #fff;border-width:0 1.5px 1.5px 0;padding:2.5px;transform:rotate(45deg);pointer-events:none}
+.setup button,.setup select,.settings button{font:800 clamp(10px,.79vw,13px) Arial,sans-serif;letter-spacing:.065em;text-transform:uppercase;white-space:nowrap}
+.setup button{height:30px;border-radius:3px;padding:0 1.1em;color:#d5d9e0;background:none}
+.setup button[aria-pressed=true]{color:#14151a;background:#fff}
+.setup button:hover:not([aria-pressed=true]),.difficulty:hover,.settings button:hover{background:#303644}
+.setup select{appearance:none;border:0;cursor:pointer;color:white;background:transparent;height:36px;padding:0 31px 0 14px;outline-offset:4px}
+.setup option{color:#17191e;background:white}
+.settings{margin:0 0 20px}
+.settings button{height:37px}
+#guide[aria-pressed=true]{color:var(--lime)}
+#guide:before{content:"";background:currentColor;width:6px;height:6px;border-radius:50%;margin-right:8px}
+[data-mode=finish] .settings{display:none}
+.near{position:absolute;top:54%;width:16px;height:40px;background:#ff4733;clip-path:polygon(100% 0,100% 35%,45% 50%,100% 65%,100% 100%,0 50%)}
+#leftCar{left:var(--side)}#rightCar{right:var(--side);transform:rotate(180deg)}
+#stick{position:absolute;width:130px;height:8px;transform:translate(-50%,-50%);background:#070c1780;border-radius:9px;box-shadow:0 0 0 1px #fff6}
+#stick i{position:absolute;width:28px;height:28px;top:-10px;left:51px;border-radius:100%;border:2px solid white;background:#fff5}
+#lap.danger{color:#ff745e}
+#pulse:empty{display:none}
+@media(max-aspect-ratio:1/1){
+ .home{top:15%}.home .spec{margin-bottom:1.7vh}
+ .setup{margin:0}
+}
+@media(max-width:600px){
+ #order{top:calc(var(--top) + 93px)}
+ #lights{top:calc(var(--top) + 49px)}
+ #pulse{top:calc(var(--top) + 93px);left:auto;right:var(--side);transform:none}
+ .setup button{padding:0 .85em}.setup select{padding-left:10px}
+ .settings button{font-size:10px;padding:0 8px;flex:1}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .home .spec{margin-bottom:2vh}
+ .setup{margin-bottom:2.5vh}
+ .setup button{height:23px}.setup select{height:29px}
+ .settings{margin-bottom:10px}
+ .settings button{height:29px}
+}

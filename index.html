@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#121318">
 <title>Apex Riviera · Grand Prix</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <link rel="icon" href="mark.svg">
 </head>
 <body data-mode="loading">
@@ -20,8 +20,15 @@
 </nav>
 <section class="home">
   <div class="eyebrow"><i></i> FORMULA SERIES <em></em> ROUND 01</div>
-  <h1>Riviera<br><span>Grand Prix</span></h1>
-  <div class="spec"><strong>3.19</strong> KM <em></em> <strong>2</strong> LAPS <em></em> <strong>8</strong> DRIVERS</div>
+  <h1>Riviera<br><span id="eventTitle">Grand Prix</span></h1>
+  <div class="spec"><strong>3.19</strong> KM <em></em> <span id="eventRule"><strong>2</strong> Laps</span> <em></em> <strong>8</strong> DRIVERS</div>
+  <div class="setup">
+    <div class="formats" role="group" aria-label="Race format">
+      <button id="gp" aria-pressed="true">Grand Prix</button>
+      <button id="ko" aria-pressed="false">Knockout</button>
+    </div>
+    <div class="difficulty"><select id="level" aria-label="Difficulty"><option>Rookie</option><option selected>Sport</option><option>Pro</option></select></div>
+  </div>
   <div class="actions">
    <button class="primary" id="start">Start race <span>→</span></button>
    <button id="trial"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M12 14l3-4m-3-4V3m-2-1h4m4 6 2-2"/></svg> Time trial</button>
@@ -35,6 +42,8 @@
   <div id="lights"><i></i><i></i><i></i><i></i><i></i></div>
   <div id="callout"></div>
   <div id="instructions"></div>
+  <div id="leftCar" class="near" hidden></div><div id="rightCar" class="near" hidden></div>
+  <div id="stick" hidden><i></i></div>
   <div id="pulse"></div>
   <canvas id="map" width="430" height="440" aria-label="Track map"></canvas>
   <div id="dial"><div id="revs"></div><div class="speed"><b id="gear"></b><strong id="speed"></strong><label>KM/H</label></div>
@@ -49,9 +58,13 @@
   <div class="sheet">
     <div class="eyebrow"><i></i><span id="modeName">APEX RIVIERA</span></div>
     <h2 id="title"></h2><div id="detail"></div>
+    <div class="settings">
+      <button id="guide" aria-pressed="true">Racing line on</button>
+      <button id="sensitivity">Steering 100%</button>
+    </div>
     <div class="actions"><button class="primary" id="continue">Resume</button><button id="restart">Restart</button><button id="home">Grid</button></div>
   </div>
 </section>
 <div id="loader"><img src="mark.svg" alt=""><b>APEX</b><span id="status">Preparing the grid…</span></div>
-<script type="module" src="game.js?v=2"></script>
+<script type="module" src="game.js?v=3"></script>
 </body></html>

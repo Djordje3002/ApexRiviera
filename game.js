@@ -1,7 +1,7 @@
-import {createView} from './view.js?v=2';
-import {createAudio} from './audio.js';
+import {createView} from './view.js?v=3';
+import {createAudio} from './audio.js?v=3';
 import {track,L} from './track.js';
-import {race,step,standings,limit,clamp} from './race.js';
+import {race,step,standings,limit,clamp,gap,message} from './race.js?v=3';
 
 const $=id=>document.getElementById(id);
 const fmt=s=>Math.floor(s/60)+':'+(Math.floor(1000*s)%60000/1000).toFixed(3).padStart(6,'0');
@@ -9,7 +9,33 @@ const fmtGap=s=>(s>0?'+':'')+s.toFixed(2);
 const hex=n=>'#'+n.toString(16).padStart(6,'0');
 const audio=createAudio(),mouse={x:0,y:0},keys=new Set(),taps=new Map();
 let world,r=race(),state='loading',trial=false,cam=0,muted=false,last=0,modeTime=0,lights=0;
-let priorTime=0;
+let priorTime=0,format='gp',drag=null;
+const settings={level:1,sensitivity:1,guide:true};
+try{
+ const s=JSON.parse(localStorage.getItem('apex-driving')||'{}');
+ if([0,1,2].includes(s.level))settings.level=s.level;
+ if([.8,1,1.2].includes(s.sensitivity))settings.sensitivity=s.sensitivity;
+ settings.guide=s.guide!==false;
+}catch{}
+function apply(){
+ r.guide=settings.guide;r.sensitivity=settings.sensitivity;
+ $('guide').setAttribute('aria-pressed',String(r.guide));
+ $('guide').textContent='Racing line '+(r.guide?'on':'off');
+ $('sensitivity').textContent='Steering '+Math.round(100*r.sensitivity)+'%';
+ $('level').selectedIndex=settings.level;
+ try{localStorage.setItem('apex-driving',JSON.stringify(settings))}catch{}
+}
+function choose(mode){
+ format=mode;
+ for(const id of ['gp','ko'])$(id).setAttribute('aria-pressed',String(id===mode));
+ $('eventTitle').textContent=mode==='gp'?'Grand Prix':'Knockout';
+ $('eventRule').innerHTML=mode==='gp'?'<strong>2</strong> Laps':'Last driver out';
+}
+$('level').onchange=e=>{settings.level=e.target.selectedIndex;apply()};
+$('gp').onclick=()=>choose('gp');$('ko').onclick=()=>choose('ko');
+$('guide').onclick=()=>{settings.guide=!settings.guide;apply();if(state==='race')message(r,$('guide').textContent)};
+$('sensitivity').onclick=()=>{settings.sensitivity=settings.sensitivity===1?1.2:settings.sensitivity===1.2?.8:1;apply()};
+apply();
 let paint=r.p.color,prior='grid',lastTable=0,gridFrame=0,needsFrame=false,auto=false;
 const touch=matchMedia('(pointer:coarse),(max-width:740px)');
 const palette=[['Scarlet',0xff2613],['Papaya',0xff9700],['Lagoon',0x02e2c0],['Cobalt',0x225bff],['Pearl',0xf7f7fd]];
@@ -46,8 +72,8 @@ function table(){
    $('order').innerHTML=delta===null?'':'<div class="row tt">Best <span>'+fmt(world.ghost.best)+'</span></div><div class="row" style="color:'+(delta<=0?'#cbff42':'#ff765f')+'">Δ '+fmtGap(delta)+'</div>';
    return;
  }
- const order=standings(r),pos=order.indexOf(r.p),index=clamp(pos-1,0,5);
- $('place').innerHTML=(pos+1)+'<small>/8</small>';
+ const order=standings(r),pos=order.indexOf(r.p),index=clamp(pos-1,0,Math.max(0,order.length-3));
+ $('place').innerHTML=(pos+1)+'<small>/'+order.length+'</small>';
  $('order').innerHTML=order.slice(index,index+3).map((c,i)=>{
    const gap=c===r.p?'#27':c.finish?'FIN':Math.round(Math.abs(c.s-r.p.s))+' m';
    return '<div class="row '+(c===r.p?'me':'')+'"><strong>'+(i+index+1)+'</strong><i style="background:'+hex(c.color)+'"></i>'+c.name+'<span>'+gap+'</span></div>';
@@ -57,21 +83,33 @@ function hud(now){
  if(state==='grid')return;
  const p=r.p;
  if(now-lastTable>90||lastTable===0){table();map();lastTable=now}
- $('time').textContent=fmt(r.elapsed);$('lap').textContent=trial?'Time trial':'Lap '+r.lap+' / 2';
+ const ko=r.mode==='ko',left=Math.max(0,r.nextCut-r.elapsed),atRisk=ko&&r.position===r.cars.length;
+ $('time').textContent=ko?left.toFixed(1)+'s':fmt(r.ended?p.finish:r.elapsed);
+ $('lap').textContent=ko?(atRisk?'At risk':'Next cut'):trial?'Time trial':'Lap '+r.lap+' / 2';
+ $('lap').classList.toggle('danger',atRisk);
+ let nearLeft=false,nearRight=false;
+ for(const c of r.cars){
+   if(c===p||c.finish)continue;
+   const ds=gap(c,p);
+   if(ds> -7.5&&ds<3&&Math.abs(c.x-p.x)>1.4){
+     if(c.x<p.x)nearLeft=true;else nearRight=true;
+   }
+ }
+ $('leftCar').hidden=!nearLeft||r.rear;$('rightCar').hidden=!nearRight||r.rear;
  $('gear').textContent=r.gear;$('speed').textContent=Math.round(p.v*3.6);
  $('percent').textContent=Math.round(r.energy*100)+'%';$('energy').style.width=r.energy*100+'%';
  revs.forEach((el,i)=>el.classList.toggle('lit',i<(state==='lights'?6:Math.floor(15*r.rpm))));
  $('flash').style.opacity=r.impact*.56;
  [...$('lights').children].forEach((el,i)=>el.classList.toggle('lit',i<lights));
- $('instructions').textContent=state==='lights'||(state==='race'&&p.v<1)?'Hold W to accelerate':'';
- $('callout').textContent=state!=='race'?'':r.elapsed<1.15?'GO!':r.ttl>0?r.notice:r.draft?'Slipstream':'';
- const bend=limit(p.s+Math.max(14,p.v*.44));
+ $('instructions').textContent=state==='lights'||(state==='race'&&p.v<1)?auto?'Drag to steer':'Hold W to accelerate':'';
+ $('callout').textContent=state!=='race'?'':r.rear?'Rear view':r.elapsed<1.15?'GO!':ko&&left<=5?(atRisk?'Pass now':'Cut in')+'  '+Math.ceil(left):r.ttl>0?r.notice:r.draft?'Slipstream':r.mode==='ko'&&r.elapsed<4?'Stay out of last':'';
+ const bend=limit(p.s+Math.max(14,p.v*.30));
  const warning=p.v>bend+3&&p.v>36;
- $('pulse').textContent=warning?'Brake  ·  '+Math.round(bend*3.6)+' km/h':p.boost?'Overtake':'';
+ $('pulse').textContent=state!=='race'||r.rear?'':warning?'Brake  ·  '+Math.round(bend*3.6)+' km/h':p.boost?'Overtake':'';
  $('pulse').classList.toggle('boost',!warning&&p.boost);
 }
 function clear(){
- keys.clear();taps.clear();
+ keys.clear();taps.clear();drag=null;r.rear=false;$('stick').hidden=true;
  for(const b of document.querySelectorAll('[data-key]'))b.classList.remove('active');
 }
 function mode(next){
@@ -82,8 +120,7 @@ function mode(next){
 }
 function start(tt){
  if(!world)return;
- audio.unlock();trial=tt;r=race();r.p.color=paint;
- if(trial)r.cars=[r.p];
+ audio.unlock();trial=tt;r=race(tt?'trial':format,settings.level);r.p.color=paint;apply();
  world.ghost.reset();auto=touch.matches;lights=0;
  clear();mode('lights');
 }
@@ -94,7 +131,7 @@ function show(title,body,resume,tag='Apex Riviera'){
 function stop(){
  if(!['race','lights'].includes(state))return;
  prior=state;priorTime=modeTime;mode('paused');
- show('Paused',fmt(r.elapsed)+'  ·  '+(trial?'Time trial':'Position '+(standings(r).indexOf(r.p)+1)+' of 8')+'\n'+controls(),'Resume');
+ show('Paused',fmt(r.elapsed)+'  ·  '+(trial?'Time trial':'Position '+(standings(r).indexOf(r.p)+1)+' of '+r.cars.length)+'\n'+controls(),'Resume');
 }
 function resume(){
  if(state==='help')mode('grid');
@@ -102,17 +139,26 @@ function resume(){
  else if(state==='paused'){audio.unlock();mode(prior);modeTime=priorTime}
 }
 function complete(){
- const pos=standings(r).indexOf(r.p)+1;
- const time=trial?r.elapsed:r.p.finish;
- const record=trial?world.ghost.save(time):false;
+ const pos=r.position,ko=r.mode==='ko';
+ const time=ko?r.elapsed:r.p.finish;
+ const record=trial&&world.ghost.save(time);
  mode('finish');
- const lines=trial?'Time   '+fmt(time)+'\nGhost best   '+fmt(world.ghost.best):
-    'Race time   '+fmt(time)+'\n'+r.splits.map((v,i)=>'Lap '+(i+1)+'   '+fmt(v)).join('\n');
- show(trial?(record?'New best':'Finish'):(pos===1?'Victory':'P'+pos+' / 8'),lines,'Race again',trial?'Time trial':'Riviera Grand Prix');
+ const lines=[(ko?'Survived   ':'Time   ')+fmt(time)];
+ if(trial){
+   lines.push('Ghost best   '+fmt(world.ghost.best),'Sectors   '+r.sectors.map(t=>t.toFixed(2)).join('  /  '));
+ }else{
+   if(!ko)lines.push(...r.splits.map((v,i)=>'Lap '+(i+1)+'   '+fmt(v)));
+   lines.push('Clean passes   '+r.passes);
+ }
+ lines.push('Top speed   '+Math.round(r.top*3.6)+' km/h');
+ const tag=trial?'Time trial':(ko?'Knockout':'Riviera Grand Prix')+'  ·  '+$('level').value;
+ show(trial?(record?'New best':'Finish'):(pos===1?'Victory':'P'+pos+' / 8'),lines.join('\n'),'Race again',tag);
 }
 function controls(){
- return (touch.matches?'Auto throttle is on. Use the arrows to steer, ▤ to brake and ϟ to boost.':'W / ↑   Accelerate     S / ↓   Brake\nA / D   Steer     Space   Boost\nC   Camera     Esc   Pause     M   Sound')+
-   '\n\nBrake before tight turns to recover energy. Follow another car closely to catch its slipstream.\n\nTime trial saves your fastest run as a ghost on this device.';
+ const keyboard='W / ↑   Gas     S / ↓   Brake     A / D   Steer\nSpace   Boost     C   Camera     Q   Look back\nL   Racing line     Esc   Pause     M   Sound';
+ const mobile='Auto throttle is on. Drag sideways on the road or tap the arrows to steer. Hold ▤ to brake and ϟ to boost.';
+ return (touch.matches?mobile:keyboard)+'\n\nFollow the arrows. Lift on amber and brake on red. Clean passes and braking refill boost.'+
+ (state==='help'?'\n\nKnockout drops the last car after 22s, then every 14s. Time trial saves your best ghost.':'');
 }
 function sound(){
  muted=!muted;audio.mute(muted);if(!muted)audio.unlock();
@@ -128,8 +174,10 @@ addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mouse.x=e.clientX
 addEventListener('keydown',e=>{
  if(e.metaKey||e.altKey||e.ctrlKey||!world)return;
  const k=e.code;
+ if(e.target.tagName==='SELECT'&&state==='grid'&&(k.startsWith('Arrow')||k==='Space'||k==='Enter'))return;
  if(k.startsWith('Arrow')||k==='Space')e.preventDefault();
  if(e.repeat)return;
+ if(k==='KeyL'&&state==='race')$('guide').click();
  if(k==='KeyM')sound();
  if(k==='KeyC'&&['lights','race'].includes(state))camera();
  if(k==='Escape'||k==='KeyP'){if(state==='paused'||state==='help')resume();else stop();return}
@@ -138,7 +186,7 @@ addEventListener('keydown',e=>{
    e.preventDefault();start(false);
  }
  if(['lights','race'].includes(state)){
-   keys.add(k);if(!touch.matches&&(k==='KeyW'||k==='ArrowUp'))auto=false;
+   keys.add(k);if((k==='KeyW'||k==='ArrowUp'))auto=false;
  }
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -152,22 +200,47 @@ for(const b of document.querySelectorAll('[data-key]')){
  };
  b.oncontextmenu=e=>e.preventDefault();
 }
+// Drag relative to the first contact so either thumb can steer.
+const road=$('scene');
+road.onpointerdown=e=>{
+ if(drag||state!=='race'||e.button!==0)return;
+ road.setPointerCapture(e.pointerId);
+ drag={id:e.pointerId,origin:e.clientX,axis:0};
+ $('stick').hidden=false;$('stick').style.left=e.clientX+'px';$('stick').style.top=(e.clientY-37)+'px';
+ $('stick').firstElementChild.style.transform='';
+};
+road.onpointermove=e=>{
+ if(drag?.id!==e.pointerId)return;
+ const dx=e.clientX-drag.origin;
+ drag.axis=Math.sign(dx)*clamp((Math.abs(dx)-3)/56,0,1);
+ $('stick').firstElementChild.style.transform='translateX('+drag.axis*56+'px)';
+};
+road.onpointercancel=road.onlostpointercapture=road.onpointerup=e=>{
+ if(drag?.id===e.pointerId){drag=null;$('stick').hidden=true}
+};
 addEventListener('blur',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 addEventListener('resize',()=>{world?.resize();needsFrame=true});
 const down=k=>keys.has(k)||taps.has(k);
+function inputState(){
+ const left=down('KeyA')||down('ArrowLeft'),right=down('KeyD')||down('ArrowRight');
+ const turn=Number(right)-Number(left);
+ r.rear=down('KeyQ');
+ return {gas:auto||down('KeyW')||down('ArrowUp'),brake:down('KeyS')||down('ArrowDown'),
+   boost:down('Space')||down('ShiftLeft')||down('ShiftRight'),
+   turn:turn||drag?.axis||0,analog:!!drag&&!turn};
+}
 function frame(now){
  const dt=clamp((now-last)/1000,0,.1);last=now;modeTime+=dt;
  if(state==='lights'){
    lights=clamp(Math.floor((modeTime-.95)/.48),0,5);
    if(modeTime>=4.02){lights=-1;mode('race')}
  }else if(state==='race'){
-   const input={gas:auto||down('KeyW')||down('ArrowUp'),brake:down('KeyS')||down('ArrowDown'),boost:down('Space')||down('ShiftLeft'),
-     turn:Number(down('KeyD')||down('ArrowRight'))-Number(down('KeyA')||down('ArrowLeft'))};
+   const input=inputState();
    if(r.elapsed>1.6)lights=0;
    const n=Math.ceil(dt*120);
    for(let i=0;i<n;i++){
      step(r,input,dt/n);
-     if((trial&&r.p.s>=L)||r.p.finish){complete();break}
+     if(r.ended){complete();break}
    }
    if(trial&&state==='race')world.ghost.record(r.p,r.elapsed);
  }
