@@ -1,0 +1,139 @@
+import * as T from './vendor/three.module.js';
+import {track,L} from './track.js';
+import {createCircuit} from './circuit.js';
+import {createRiviera} from './riviera.js';
+import {createFormula} from './formula.js';
+import {createGhost} from './ghost.js';
+import {grid,clamp,gap} from './race.js';
+const {sin,cos,abs}=Math,lerp=T.MathUtils.lerp;
+function projectedShadow(){
+ const c=document.createElement('canvas');c.width=256;c.height=512;
+ const ctx=c.getContext('2d');
+ ctx.scale(64,64);ctx.translate(2,4);
+ function block(x,z,w,h,r){
+   ctx.beginPath();ctx.roundRect(x-w/2,z-h/2,w,h,r);ctx.fill();
+ }
+ ctx.fillStyle='#05040bdd';ctx.filter='blur(4px)';
+ block(0,0,1.44,3.18,.42);block(0,0,.42,5,.12);
+ block(0,2.13,1.43,.74,.13);block(0,-2.32,1.85,.52,.15);
+ for(const sign of [-1,1])for(const z of [1.75,-1.75]){
+   block(.8*sign,z,.43,.74,.13);
+   block(.45*sign,z,.58,.24,.1);
+ }
+ const map=new T.CanvasTexture(c);
+ return new T.Mesh(new T.PlaneGeometry(4,8).rotateX(-Math.PI/2),
+   new T.MeshBasicMaterial({map,transparent:true,opacity:.98,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+}
+function atmosphere(scene){
+ const skyTexture=new T.TextureLoader().load('./assets/sunset.webp');
+ skyTexture.mapping=T.EquirectangularReflectionMapping;
+ skyTexture.colorSpace=T.SRGBColorSpace;
+ scene.environment=skyTexture;scene.environmentIntensity=.97;
+ const sky=new T.Mesh(new T.SphereGeometry(1430,64,48),new T.ShaderMaterial({
+   uniforms:{skyMap:{value:skyTexture}},depthWrite:false,side:T.BackSide,
+   vertexShader:`varying vec3 ray;
+     void main(){ray=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`uniform sampler2D skyMap; varying vec3 ray;
+     void main(){
+       vec3 d=normalize(ray);
+       float x=atan(d.x,-d.z);
+       float u=1.-abs(mod(.464+x*.31830989,2.)-1.);
+       vec3 c=texture2D(skyMap,vec2(u,.445+asin(d.y)*.68)).rgb;
+       float sun=distance(d,normalize(vec3(-.42,.166,-1.)));
+       c+=vec3(1.,.47,.138)*(.12*exp(-sun*5.)+1.52*exp(-sun*34.));
+       gl_FragColor=vec4(c*1.08,1.);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+     }`
+ }));
+ sky.renderOrder=5;scene.add(sky);
+ scene.fog=new T.FogExp2(0xe6c3ac,.0029);
+ const sun=new T.DirectionalLight(0xffd5a7,2.55);
+ sun.position.set(-42,32,-100);
+ const rim=new T.DirectionalLight(0xd2e6ff,.86);rim.position.set(1,.52,1.5);
+ scene.add(sun,rim,new T.HemisphereLight(0xf1f5ff,0xb09787,1.72));
+ return sky;
+}
+export async function createView(canvas){
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.065,1700);
+ const loaded=new Promise((resolve,reject)=>{
+   T.DefaultLoadingManager.onLoad=resolve;
+   T.DefaultLoadingManager.onError=path=>reject(new Error('Missing texture '+path));
+ });
+ const sky=atmosphere(scene),route=createCircuit(scene,track),city=createRiviera(scene,track);
+ const shadow=projectedShadow();
+ const models=grid.map(([,color,accent,number],i)=>{
+   const g=new T.Group(),model=createFormula({color,accent,number,detail:i===7});
+   const base=shadow.clone();base.position.y=.018;
+   const cast=shadow.clone();cast.material=cast.material.clone();cast.material.opacity=.47;
+   cast.scale.set(.94,1,1.19);
+   g.add(model,base,cast);scene.add(g);return {g,model,cast};
+ });
+ const ghost=createGhost(scene);
+ const paint=models[7].model.getObjectByName('paint').material;
+ let quality=1,frames=0,slow=0,follow=0,pull=0,look=0;
+ function resize(){
+   camera.aspect=innerWidth/innerHeight;
+   renderer.setPixelRatio(Math.min(1.8,devicePixelRatio,Math.sqrt(2550000/(innerWidth*innerHeight)))*quality);
+   renderer.setSize(innerWidth,innerHeight,false);camera.updateProjectionMatrix();
+ }
+ resize();await loaded;
+ function render(r,state,dt,time,lights,trial,cam,mouse){
+   const p=r.p,s=p.s,heading=track.heading(s),pitch=track.grade(s);
+   const menu=state==='grid',portrait=clamp(1/camera.aspect-.92,0,1.6);
+   const open=state==='lights'?1-T.MathUtils.smootherstep(time,0,1.75):menu?1:0;
+   const position=track(s,p.x),front=new T.Vector3(sin(heading),0,-cos(heading));
+   const right=new T.Vector3(cos(heading),0,sin(heading));
+   route.update(s,time,lights);city.update(s,time);
+   ghost.update(r.elapsed,trial&&state==='race',p);
+   paint.color.setHex(p.color);
+   for(const {g} of models)g.visible=false;
+   for(const car of r.cars){
+     if(abs(gap(car,p))>390)continue;
+     const {g,model,cast}=models[car.id];
+     const a=track.heading(car.s),drift=Math.atan2(car.side,Math.max(car.v,26))*.77;
+     g.visible=true;g.position.copy(track(car.s,car.x));
+     g.rotation.set(track.grade(car.s),-a,0,'YXZ');
+     model.rotation.y=-drift;
+     model.rotation.x=(car.brake&&car.v>2?-.009:0)+.00065*sin(time*43)*Math.min(1,car.v/25);
+     model.rotation.z=-car.steer*.009;
+     model.userData.update(dt,car.v,car.steer*.63+track.curve(car.s)*13,car.brake,car.boost);
+     cast.position.set(.46*cos(a)+sin(a),.013,cos(a)-.46*sin(a));
+   }
+   const easing=1-Math.exp(-dt*6);
+   if(menu){follow=0;pull=0}
+   follow=lerp(follow,p.side*.059,easing);pull=lerp(pull,p.boost?1:0,easing);
+   look=lerp(look,mouse.x,1-Math.exp(-dt*2.4));
+   const shake=(r.impact*.092+.024*r.shake)*sin(time*81)+.003*sin(time*49)*p.v/80;
+   const turn=track.curve(s+12);
+   const tv=cam===1;
+   const behind=tv?.19:6.52+portrait*1.75+p.v*.005+pull*.37;
+   const up=tv?1.19:1.58+.28*portrait+.0045*p.v;
+   const racePos=position.clone().addScaledVector(front,-behind).addScaledVector(right,tv?0:-follow*.68);
+   racePos.y+=up+shake;
+   const distance=6.72+portrait*1.93;
+   const angle=Math.min(.74+.115*sin(time*.29)+look*.15,Math.asin(6.35/distance));
+   const gridPos=position.clone().addScaledVector(front,-cos(angle)*distance).addScaledVector(right,sin(angle)*distance);
+   gridPos.y+=1.16+.32*portrait+.09*sin(time*.51)+mouse.y*.1;
+   camera.position.copy(racePos).lerp(gridPos,open);
+   const xPitch=tv?-.143:-.113+portrait*.008;
+   const wide=T.MathUtils.smoothstep(camera.aspect,.95,1.47);
+   camera.rotation.set(pitch+lerp(xPitch,-.096+portrait*.057,open),
+     -heading+lerp(-turn*(tv?2:5.6)-follow*(tv?.14:.062),angle+wide*.146+.021*(1-wide),open),
+     r.impact*.024*sin(time*67)-clamp(turn*p.v*.033,-.027,.027),'YXZ');
+   camera.fov=lerp((tv?63:46)+portrait*6+p.v*.065+3.8*pull,39+portrait*19+10*(1-T.MathUtils.smoothstep(camera.aspect,1.04,1.70)),open);
+   camera.updateProjectionMatrix();
+   sky.position.copy(camera.position);
+   renderer.render(scene,camera);
+   if(state==='race'){
+     if(dt>.029)slow++;
+     if(++frames%110===0){
+       if(slow>67&&quality>.64){quality*=.82;resize()}
+       slow=0;
+     }
+   }
+ }
+ return {render,resize,ghost};
+}
