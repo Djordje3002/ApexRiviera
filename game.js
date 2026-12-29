@@ -10,17 +10,19 @@ const hex=n=>'#'+n.toString(16).padStart(6,'0');
 const audio=createAudio(),mouse={x:0,y:0},keys=new Set(),taps=new Map();
 let world,r=race(),state='loading',trial=false,cam=0,muted=false,last=0,modeTime=0,lights=0;
 let pending=0,priorTime=0,format='gp',drag=null;
-const settings={level:1,sensitivity:1,guide:true,assisted:false};
+const settings={level:1,sensitivity:1,guide:true,steering:'Assisted'};
 try{
  const s=JSON.parse(localStorage.getItem('apex-driving')||'{}');
  if([0,1,2].includes(s.level))settings.level=s.level;
  if([.8,1,1.2].includes(s.sensitivity))settings.sensitivity=s.sensitivity;
  settings.guide=s.guide!==false;
- settings.assisted=s.assisted===true;
+ // V5 saved assisted=false even without a choice. Start on the easier setup
+ // once, then remember the driver's selected steering mode.
+ if(s.steering==='Manual')settings.steering='Manual';
 }catch{}
 function apply(){
- r.assisted=settings.assisted;
- $('steering').selectedIndex=Number(settings.assisted);
+ r.assisted=settings.steering==='Assisted';
+ $('steering').value=settings.steering;
  r.guide=settings.guide;r.sensitivity=settings.sensitivity;
  $('guide').setAttribute('aria-pressed',String(r.guide));
  $('guide').textContent='Racing line '+(r.guide?'on':'off');
@@ -34,7 +36,7 @@ function choose(mode){
  $('eventTitle').textContent=mode==='gp'?'Grand Prix':'Knockout';
  $('eventRule').innerHTML=mode==='gp'?'<strong>2</strong> Laps':'Last driver out';
 }
-$('steering').onchange=e=>{settings.assisted=e.target.selectedIndex===1;apply()};
+$('steering').onchange=e=>{settings.steering=e.target.value;apply()};
 $('level').onchange=e=>{settings.level=e.target.selectedIndex;apply()};
 $('gp').onclick=()=>choose('gp');$('ko').onclick=()=>choose('ko');
 $('guide').onclick=()=>{settings.guide=!settings.guide;apply();if(state==='race')message(r,$('guide').textContent)};
@@ -105,7 +107,7 @@ function hud(now){
  revs.forEach((el,i)=>el.classList.toggle('lit',i<(state==='lights'?6:Math.floor(15*r.rpm))));
  $('flash').style.opacity=r.impact*.56;
  [...$('lights').children].forEach((el,i)=>el.classList.toggle('lit',i<lights));
- $('instructions').textContent=state==='lights'||(state==='race'&&p.v<1)?p.wallSide?'':auto?'Drag to steer':r.assisted?'Hold W to accelerate':'Manual steering  ·  Hold W for gas':'';
+ $('instructions').textContent=state==='lights'||(state==='race'&&p.v<1)?p.wallSide?'':auto?'Drag to steer':r.assisted?'Hold W  ·  Steering assist on':'Manual steering  ·  Hold W for gas':'';
  $('callout').textContent=state!=='race'?'':r.rear?'Rear view':r.elapsed<1.15?'GO!':ko&&left<=5?(atRisk?'Pass now':'Cut in')+'  '+Math.ceil(left):r.ttl>0?r.notice:r.draft?'Slipstream':r.mode==='ko'&&r.elapsed<4?'Stay out of last':'';
  const bend=limit(p.s+Math.max(14,p.v*.30));
  $('steerMeter').firstElementChild.style.left=(50+48*p.steer)+'%';
@@ -163,7 +165,7 @@ function complete(){
 function controls(){
  const keyboard='W / ↑   Gas     S / ↓   Brake     A / D   Steer\nSpace   Boost     C   Camera     Q   Look back\nL   Racing line     Esc   Pause     M   Sound';
  const mobile='Auto throttle is on. Drag sideways on the road or tap the arrows to steer. Hold ▤ to brake and ϟ to boost.';
- const tip=settings.assisted?'Steering follows bends. Steer to adjust your line.':'Steer through each bend. Release to hold your heading. Tap the opposite direction to straighten up.';
+ const tip=r.assisted?'Steering follows bends. Steer to adjust your line.':'Steer through each bend. Release to hold your heading. Tap the opposite direction to straighten up.';
  return (touch.matches?mobile:keyboard)+'\n\n'+tip+' Brake before turning and ease off as you turn.'+
  (state==='help'?'\n\nKnockout drops the last car after 22s, then every 14s. Time trial saves your best ghost.':'');
 }

@@ -6,9 +6,9 @@ A sunset street race on a fictional 3.193 km coastal circuit. Pick a livery, lin
 
 ## Driving
 
-Manual steering is the default. Steer into every bend and unwind the wheel on exit. Releasing the keys straightens the front wheels and carries your current heading forward. Use quick taps for small corrections, hold for tight turns, and steer away if you scrape a barrier. Sustained pressure against a barrier can stop the car.
+Assisted steering is the default. The car follows bends automatically. Use small steering inputs to adjust your line and overtake, and brake before tight corners.
 
-The grid also offers Assisted steering, which follows the road and lets you adjust your line. The racing line is a visual aid in either setting. Manual and Assisted time trials save separate ghosts on this device. Previous ghosts stay available with Assisted steering.
+For full control, select Manual on the starting grid. Releasing the keys straightens the wheels and holds your heading. Steer away from a barrier to recover. The game remembers your steering choice and saves a separate time trial ghost for each setting.
 
 | Action | Keyboard |
 | --- | --- |
