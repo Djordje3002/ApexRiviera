@@ -1,7 +1,7 @@
-import {createView} from './view.js?v=3';
-import {createAudio} from './audio.js?v=3';
+import {createView} from './view.js?v=4';
+import {createAudio} from './audio.js?v=4';
 import {track,L} from './track.js';
-import {race,step,standings,limit,clamp,gap,message} from './race.js?v=3';
+import {race,step,standings,limit,clamp,gap,message} from './race.js?v=4';
 
 const $=id=>document.getElementById(id);
 const fmt=s=>Math.floor(s/60)+':'+(Math.floor(1000*s)%60000/1000).toFixed(3).padStart(6,'0');
@@ -9,7 +9,7 @@ const fmtGap=s=>(s>0?'+':'')+s.toFixed(2);
 const hex=n=>'#'+n.toString(16).padStart(6,'0');
 const audio=createAudio(),mouse={x:0,y:0},keys=new Set(),taps=new Map();
 let world,r=race(),state='loading',trial=false,cam=0,muted=false,last=0,modeTime=0,lights=0;
-let priorTime=0,format='gp',drag=null;
+let pending=0,priorTime=0,format='gp',drag=null;
 const settings={level:1,sensitivity:1,guide:true};
 try{
  const s=JSON.parse(localStorage.getItem('apex-driving')||'{}');
@@ -89,7 +89,7 @@ function hud(now){
  $('lap').classList.toggle('danger',atRisk);
  let nearLeft=false,nearRight=false;
  for(const c of r.cars){
-   if(c===p||c.finish)continue;
+   if(c===p)continue;
    const ds=gap(c,p);
    if(ds> -7.5&&ds<3&&Math.abs(c.x-p.x)>1.4){
      if(c.x<p.x)nearLeft=true;else nearRight=true;
@@ -121,7 +121,7 @@ function mode(next){
 function start(tt){
  if(!world)return;
  audio.unlock();trial=tt;r=race(tt?'trial':format,settings.level);r.p.color=paint;apply();
- world.ghost.reset();auto=touch.matches;lights=0;
+ pending=0;world.ghost.reset();auto=touch.matches;lights=0;
  clear();mode('lights');
 }
 function show(title,body,resume,tag='Apex Riviera'){
@@ -186,7 +186,7 @@ addEventListener('keydown',e=>{
    e.preventDefault();start(false);
  }
  if(['lights','race'].includes(state)){
-   keys.add(k);if((k==='KeyW'||k==='ArrowUp'))auto=false;
+   keys.add(k);if(k==='KeyW'||k==='ArrowUp')auto=false;
  }
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -237,9 +237,11 @@ function frame(now){
  }else if(state==='race'){
    const input=inputState();
    if(r.elapsed>1.6)lights=0;
-   const n=Math.ceil(dt*120);
-   for(let i=0;i<n;i++){
-     step(r,input,dt/n);
+   // Use the same tyre and opponent time step on every display.
+   pending+=dt;
+   while(pending>=1/120){
+     pending-=1/120;
+     step(r,input,1/120);
      if(r.ended){complete();break}
    }
    if(trial&&state==='race')world.ghost.record(r.p,r.elapsed);

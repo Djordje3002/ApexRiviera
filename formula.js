@@ -51,6 +51,18 @@ function slickMap(c,w,h) {
   }
   c.fillStyle='#f7e591'; c.fillRect(-76,-375,152,4);
   ring(332,'#111116',42);ring(325,'#60616a',7);
+  // The centre of the atlas carries the wheel cover, machined hub and lock.
+  c.fillStyle='#20222a';c.beginPath();c.arc(0,0,309,0,TAU);c.fill();
+  ring(295,'#9597a5',5);ring(268,'#43444a',4);ring(239,'#0c0e13',15);
+  for(let i=0;i<28;i++){
+    c.rotate(TAU/28);c.fillStyle='#090b0f';
+    c.fillRect(-9,195,18,54);c.fillStyle='#545762';c.fillRect(-9,195,3,51);
+  }
+  ring(146,'#111419',12);ring(96,'#62646e',10);ring(85,'#13141a',8);
+  c.fillStyle='#c9b28d';c.beginPath();
+  for(let j=0;j<6;j++)c.lineTo(72*cos(j*PI/3),72*sin(j*PI/3));
+  c.closePath();c.fill();
+  ring(39,'#554d48',9);ring(17,'#101216',34);
   c.restore();
   c.save();c.beginPath();c.rect(h,0,h,h);c.clip();
   for(let i=0;i<6200;i++){
@@ -240,6 +252,20 @@ function makeGeometry(detail) {
     return [(.24+r)*cos(a),.887+.034*sin(a)+.024*sin(TAU*u),.111-(.682+r)*sin(a)];
   });
   beam('carbon',[0,.913,-.571],[0,.602,-.565],.021);
+  // A bonded centre marker and the visible fasteners on the halo.
+  if(detail){
+    surface('accent',10,4,(u,v)=>{
+      const a=PI*(.481+.038*v),r=.025*cos(TAU*u);
+      return [(.24+r)*cos(a),.887+.034*sin(a)+.025*sin(TAU*u),.111-(.682+r)*sin(a)];
+    });
+    for(const s of sides){
+      slab('carbon',s*.241,.67,-.54,.049,.05,.101);
+      for(const z of [-.575,-.514])slab('silver',s*.242,.698,z,.011,.007,.01);
+      beam('carbon',[s*.374,.61,-.593],[s*.503,.64,-.589],.009);
+      slab('intake',s*.51,.681,-.521,.16,.037,.005);
+      slab('silver',s*.51,.69,-.517,.147,.013,.005);
+    }
+  }
   // Nose livery, outlined by two accent pinstripes.
   const nose=profile(body,.57);
   surface('nose',8,22,(u,v)=>{
@@ -295,6 +321,30 @@ function makeGeometry(detail) {
   oval('intake',0,.565,2.345,.074,.072,.038);
   slab('carbon',0,.262,2.393,.161,.292,.155);
   surface('lamp',1,1,(u,v)=>[(u-.5)*.133,.155+.212*v,2.474]);
+  // Fine hardware in silhouette between the two rear tyres.
+  for(const s of sides){
+    beam('silver',[s*.087,.151,2.451],[s*.503,.147,2.45],.005,.6,4);
+    beam('carbon',[s*.234,.509,2.47],[s*.415,.722,2.377],.009,.73,4);
+    if(detail){
+      for(const x of [.047,.149,.251,.353]){
+        slab('silver',s*(.09+x),.252-.067*x,2.462,.016,.009,.011);
+      }
+      for(const y of [.167,.364]){
+        slab('chrome',s*.074,y,2.473,.009,.012,.008);
+      }
+      for(const dir of sides){
+        beam('chrome',[s*.52,.249,1.784+dir*.066],[s*.582,.245,1.787+dir*.069],.024,.68);
+      }
+      beam('silver',[s*.534,.345,1.75],[s*.571,.346,1.75],.047,.76,12);
+    }
+  }
+  if(detail){
+    for(const z of [2.356,2.408])cylinder('silver',.081,z,.007);
+    for(let i=0;i<10;i++){
+      const a=TAU*i/10;
+      slab('chrome',.074*cos(a),.565+.074*sin(a),2.443,.006,.006,.005);
+    }
+  }
   // Full-span gullwing mainplane, operable DRS flap, rounded outer transitions.
   const bow=q=>.057*pow(abs(q),6)+.014*q*q;
   for(const face of sides) {
@@ -325,7 +375,18 @@ function makeGeometry(detail) {
     });
     surface('carbon',2,9,(u,v)=>[s*(.514+.062*v+.023*u),.482+.508*v,2.661]);
     surface('accent',1,13,(u,v)=>[s*(.536+.061*v),.494+.483*v,2.198+.301*v+.064*u]);
-    slab('red',s*.566,.664,2.664,.016,.16,.011);
+    // Running numbers share the nose atlas, projected on the endplate.
+    surface('nose',2,6,(u,v)=>{
+      const t=.13+.42*v;
+      return [s*(.537+.061*t),.482+.508*t,2.306+.29*(s>0?1-u:u),1,u,.43+.50*v];
+    },true);
+    slab('carbon',s*.561,.683,2.664,.03,.211,.012);
+    surface('lamp',1,1,(u,v)=>[s*(.55+.022*u),.593+.182*v,2.672,1,.333+u/3,v]);
+    if(detail){
+      for(const y of [.59,.785,.961])slab('silver',s*(.544+.06*(y-.48)),y,2.673,.012,.008,.007);
+      beam('chrome',[s*.56,.846,2.449],[s*.591,.846,2.449],.021,1,10);
+      slab('accent',s*.584,.997,2.615,.032,.019,.034);
+    }
     slab('carbon',s*.584,.994,2.439,.031,.019,.451);
   }
   function wheel(front){
@@ -351,7 +412,8 @@ function makeGeometry(detail) {
       const disc=[[.596,.49,.64],[.556,.46,.41],[.53,.47,.85],[.507,.47,.52],[.25,.45,.26],[.165,.45,.85],[.15,.52,1.6],[.1,.52,2.3],[.085,.49,.25],[0,.49,.21]];
       surface(key,count,disc.length-1,(u,v)=>{
         const [rad,x,light]=disc[Math.round(v*(disc.length-1))];
-        return [s*w*x,cos(TAU*u)*r*rad,sin(TAU*u)*r*rad,light,.233,.45];
+        const y=cos(TAU*u)*rad,z=sin(TAU*u)*rad;
+        return [s*w*x,y*r,z*r,light,.25-.249*s*z,.5+.499*y];
       },true);
     }
   }
@@ -384,7 +446,7 @@ function materials(){
     })}),
     yellow:metal(0xffde28,.3,.26),helmet:metal(0xffc315,.24,.16),
     silver:metal(0xc9d3da,.23,.73),chrome:metal(0x807a74,.25,.78),
-    red:plain(0xff280e,{toneMapped:false}),intake:plain(0x05070b),
+    intake:plain(0x05070b),
     visor:metal(0x294964,.1,.78),wordmark:plain(0xffffff,{map:map(2048,256,wingMap),toneMapped:false}),
     lens:map(128,208,lightMap),spill:map(128,128,haloMap)};
 }
@@ -397,8 +459,12 @@ export function createFormula({color=0xf72d18,accent=0xfff4db,number=27,detail=t
   const finishes={...shared,paint:shared.metal(color,.259,.33),accent:shared.metal(accent,.315,.21),
     nose:shared.plain(0xffffff,{map:decal(number),alphaTest:.38}),lamp};
   const car=new T.Group(),wing=new T.Group(),wheels=[];
+  // Unsprung wheels stay on the road as the sprung mass pitches and rolls.
+  const suspension=new T.Group(),body=new T.Group();
+  suspension.name='suspension';body.position.y=-.36;
+  suspension.position.y=.36;car.add(suspension);suspension.add(body);
   car.name='Riviera '+number;
-  wing.position.set(0,.812,2.49);car.add(wing);
+  wing.position.set(0,.812,2.49);body.add(wing);
   for(const [k,g] of Object.entries(geometries)){
     const mat=finishes[k];
     if(k==='rear'||k==='front'){
@@ -412,24 +478,42 @@ export function createFormula({color=0xf72d18,accent=0xfff4db,number=27,detail=t
       }
     }else{
       const part=new T.Mesh(g,mat);part.name=k;
-      (k==='wordmark'||k==='carbonFlap'?wing:car).add(part);
+      (k==='wordmark'||k==='carbonFlap'?wing:body).add(part);
     }
   }
   const spill=new T.Sprite(new T.SpriteMaterial({map:shared.spill,depthWrite:false,transparent:true,
     blending:T.AdditiveBlending,toneMapped:false,opacity:.78}));
-  spill.position.set(0,.269,2.496);spill.scale.set(.67,.53,1);car.add(spill);
-  let clock=number*.01;
-  car.userData.update=(dt,speedMps,steerSigned,brakeBoolean,boostBoolean)=>{
-    clock+=dt;
-    const open=boostBoolean&&!brakeBoolean;
-    wing.rotation.x+=((open?.913:0)-wing.rotation.x)*(1-Math.exp(-dt*12));
+  spill.position.set(0,.269,2.496);spill.scale.set(.67,.53,1);body.add(spill);
+  let angle=0,travel=0,charge=.37;
+  const clamp=T.MathUtils.clamp;
+  car.userData.update=(dt,speedMps,steerSigned,brakeBoolean,boostBoolean,state)=>{
+    const speed=abs(speedMps),moving=clamp(speed/10,0,1);
+    const downforce=clamp(speed*speed/8100,0,1);
+    const pitch=state?.pitch??(brakeBoolean?-.009*moving:0);
+    const roll=state?.roll??(-steerSigned*.011*moving);
+    const response=1-Math.exp(-dt*22);
+    travel+=speedMps*dt;
+    suspension.rotation.x=lerp(suspension.rotation.x,clamp(pitch,-.016,.013),response);
+    suspension.rotation.z=lerp(suspension.rotation.z,clamp(roll,-.026,.026),response);
+    suspension.position.y=.36-.009*downforce+.0011*moving*sin(travel*1.42);
+    // The flap closes immediately under braking, and opens gradually on boost.
+    const open=boostBoolean&&!brakeBoolean&&speed>26;
+    wing.rotation.x=lerp(wing.rotation.x,open?.83:0,1-Math.exp(-dt*(open?10:30)));
+    // Reduce steering lock at high speeds. Compute the inner wheel angle from
+    // the common turn centre and account for the different paths per axle.
+    const lock=.35/(1+speed*.022);
+    angle=lerp(angle,clamp(steerSigned,-1,1)*lock,1-Math.exp(-dt*29));
+    const curvature=Math.tan(angle)/3.5;
     for(const w of wheels){
-      w.rotation.x=(w.rotation.x-speedMps*dt/w.position.y)%TAU;
-      if(w.position.z<0)w.rotation.y=-steerSigned*.298;
+      const front=w.position.z<0,arm=1-w.position.x*curvature;
+      const yaw=front?Math.atan2(3.5*curvature,arm):0;
+      const path=arm/cos(yaw);
+      w.rotation.x=(w.rotation.x-speedMps*path*dt/w.position.y)%TAU;
+      w.rotation.y=-yaw;
     }
-    const power=brakeBoolean?1:open?.18:.54+.21*sin(11*clock);
-    lamp.color.setRGB(power*1.35,power,power);
-    spill.material.opacity=power;
+    charge=lerp(charge,brakeBoolean?1:open?.14:.37,1-Math.exp(-dt*36));
+    lamp.color.setRGB(charge*1.35,charge,charge);
+    spill.material.opacity=charge;
   };
   return car;
 }

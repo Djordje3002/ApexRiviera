@@ -1,6 +1,6 @@
 // Mechanical sound design. All voices run on the Web Audio clock, independently
 // of render rate. No network requests or audio context before a user gesture.
-import {gap,clamp} from './race.js?v=3';
+import {gap,clamp} from './race.js?v=4';
 
 export function createAudio(){
   let ctx, rig, muted=false, unavailable=false, active=false;
@@ -120,7 +120,7 @@ function build(ctx){
     const staging=state==='lights', speed=clamp(p.v/94,0,1);
     phase+=Math.min(dt||0,.1);
     const rev=staging?.44+.048*Math.sin(phase*8)+.06*Math.sin(phase*17):clamp(r.rpm,.18,1);
-    const load=staging?.58:p.gas?1:p.brake?.16:.28;
+    const load=staging?.58:p.brake?.16:.28+.72*r.throttle;
     const cycle=12+rev*96+Math.sin(now*22)*.29+Math.sin(now*52)*.21;
     const changing=gear!==0&&gear!==r.gear;
     if(changing){
@@ -152,8 +152,8 @@ function build(ctx){
     set(turbo.hz,1510+1250*speed,.07);
     set(kerb.amp,r.shake*Math.min(1,p.v/13)*.165,.018);
     set(kerb.hz,27+speed*59,.025);
-    set(slip.amp,(r.skid*.38+Math.abs(p.steer)*.05+(p.brake?.075:0))*Math.min(1,speed*2));
-    set(slip.hz,870+speed*415+Math.sin(now*21)*40,.019);
+    set(slip.amp,(r.skid*.39+Math.abs(p.roll||0)*1.6+.028*r.pressure)*Math.min(1,speed*2));
+    set(slip.hz,790+speed*370+r.skid*235+Math.sin(now*21)*36,.019);
 
     let nearest=40,side=0,away=0,rival;
     for(const car of r.cars){

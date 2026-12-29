@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js';
 import {track,L} from './track.js';
-import {createFormula} from './formula.js?v=2';
+import {createFormula} from './formula.js?v=4';
 
 const START=-64, KEY='apex.riviera.ghost.v1.'+L;
 // Eight bytes per sample: milliseconds, distance in 5 cm steps, lateral mm.
