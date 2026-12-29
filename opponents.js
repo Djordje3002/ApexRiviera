@@ -1,5 +1,5 @@
 import {track} from './track.js';
-import {clamp,gap,limit,lineAt} from './race.js?v=4';
+import {clamp,gap,limit,lineAt} from './race.js?v=5';
 
 // Grid order isn't a speed ranking. Qualifying, launch reaction, straight
 // speed and corner confidence differ, so a faster car can start behind.
@@ -43,8 +43,10 @@ export function rival(r,c,dt){
  const line=(lineAt(lineS-22)+2*lineAt(lineS)+lineAt(lineS+22))*.2+offset;
  // Stay on the launch lane until clear of the starting grid.
  let goal=mix(c.id%2?3.1:-3.1,line,clamp((s-18)/139,0,1));
- const speedFactor=[.863,.963,1.023][r.difficulty]+pace;
- const target=s+look+v*.05;
+ // Pace comes from the driver's own braking margin and corner confidence.
+ // Nothing here depends on the player's time, speed or race position.
+ const speedFactor=[.783,.918,1.011][r.difficulty]+pace*.83;
+ const target=s+look+v*(.09-.022*r.difficulty);
  let desired=speedFactor*(.25*limit(target-5)+.5*limit(target)+.25*limit(target+5));
  let lead=null,nearest=Infinity,min=-6.45,max=6.45;
  let cap=Infinity,blocker=null,blockDistance=Infinity;
@@ -52,15 +54,19 @@ export function rival(r,c,dt){
    if(other===c)continue;
    const d=gap(other,c),dx=other.x-x;
    const closing=v-other.v;
-   const ahead=dx+other.side*.2;
+   // A manual driver's heading can change more rapidly than a rival's.
+   // Project their path a little further when deciding whether to turn in.
+   const manual=other===r.p&&!r.assisted&&other.v>6;
+   const clearance=manual?3.04:2.68;
+   const ahead=dx+other.side*(manual?.3:.2);
    // Reserve space for overlap and for an approaching car before it
    // reaches the rear wheels. Do not swerve across a closing driver's nose.
    if(d> -8+Math.min(0,closing)*.54&&d<9+Math.max(0,closing)*.5&&Math.abs(dx)>1.86){
      // On corner entry the outside driver lifts if the other car has
      // earned the apex. Keep yielding until the pass is complete.
      if(d>1&&d<6&&dx*bend>.017&&other.v>=v-2)c.yieldTo=other;
-     if(dx>0)max=Math.min(max,other.x+Math.min(0,other.side)*.21-2.68);
-     else min=Math.max(min,other.x+Math.max(0,other.side)*.21+2.68);
+     if(dx>0)max=Math.min(max,other.x+Math.min(0,other.side)*.21-clearance);
+     else min=Math.max(min,other.x+Math.max(0,other.side)*.21+clearance);
    }
    // Give very slow or lapped traffic a wide berth, even before a
    // faster car has finished passing. Reserve a route around it.
@@ -77,7 +83,7 @@ export function rival(r,c,dt){
    if(d<nearest){nearest=d;lead=other}
    // Brake for a projected conflict even if a pass is under way. The safe
    // closing speed follows stopping distance, not a hard speed correction.
-   if(Math.min(Math.abs(dx),Math.abs(ahead))<2.42){
+   if(Math.min(Math.abs(dx),Math.abs(ahead))<(manual?2.77:2.42)){
      const extra=other.v<6&&r.elapsed>1?6.4:0;
      const queue=other.avoid&&other.avoid===c.avoid&&other.v>6;
      const room=d-7.6-extra-v*.046-(queue?1.4+Math.max(0,closing)*.12:0);
@@ -109,7 +115,6 @@ export function rival(r,c,dt){
    }
  }
  if(c.passing){
-
    const lane=c.passing.x+c.lane*3.22;
    goal=c.lane>0?Math.max(goal,lane):Math.min(goal,lane);
  }
@@ -129,12 +134,16 @@ export function rival(r,c,dt){
  goal=clamp(min>max?x:clamp(goal,min,max),-6.45,6.45);
  const drafting=lead&&nearest<34&&v>31;
  c.boost=!!(c.passing&&!c.finish&&!c.yieldTo&&desired>v+4&&v>37&&v<85&&cap>v+2);
- const drive=14.6+.62*r.difficulty+launch-v*.093+(c.boost?3.8:drafting?1.5:0);
+ // As the wheel unwinds on exit, the rear tyres progressively regain
+ // the grip needed to accelerate. A tow helps only under power.
+ const cornerLoad=Math.abs(bend*v*v)/(29.8+.0035*v*v);
+ const traction=Math.sqrt(1-Math.min(.88,cornerLoad*cornerLoad));
+ const drive=(14.6+.62*r.difficulty+launch-v*.093+(c.boost?3.8:drafting?1.5:0))*traction;
  const effort=clamp((Math.min(desired,cap)-v)*5,-33,drive);
  // Filter pedal demand and bound acceleration under combined tyre load.
  c.accel=mix(c.accel||0,effort,1-Math.exp(-(effort<0?16:8)*dt));
  c.v=clamp(v+c.accel*dt,0,94);
- c.brake=c.accel< -3;c.gas=c.accel>.25;
+ c.brake=c.accel<(c.brake?-1.5:-3);c.gas=c.accel>.25;
  // Damped pursuit with a speed-sensitive lateral velocity ceiling. No
  // instant lane changes and no sideways translation while stationary.
  const maxSide=Math.min(c.v*.55,c.v*.18+1.15,5.8);

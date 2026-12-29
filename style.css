@@ -177,3 +177,26 @@ h2{font-size:clamp(33px,6vw,61px);margin:22px 0;line-height:1}
  .settings{margin-bottom:10px}
  .settings button{height:29px}
 }
+
+.drive svg{width:17px;height:17px;position:absolute;top:50%;left:10px;transform:translateY(-50%);stroke:#fff;fill:none;stroke-width:2;pointer-events:none}
+.drive select{padding-left:33px}
+#steerMeter{position:relative;margin:2px 0 9px;height:3px;border-radius:2px;background:linear-gradient(90deg,#fff1,#fff5 48%,white 50%,#fff5 52%,#fff1)}
+#steerMeter i{position:absolute;top:-2px;left:50%;width:6px;height:7px;background:var(--lime);transform:translateX(-50%);border-radius:2px}
+#steerMeter.slip i{background:#ff4a30}
+@media(max-width:950px){
+ .setup{gap:5px}
+ .setup button{padding:0 8px}
+ .setup select{padding:0 22px 0 9px}
+ .difficulty:after{right:9px}
+ .drive svg{display:none}
+}
+@media(max-width:410px){
+ .setup button,.setup select{letter-spacing:.035em;font-size:9.5px}
+ .setup button{padding:0 6px}
+}
+@media(max-width:365px){
+ .setup button,.setup select{font-size:8.5px}
+ .setup button{padding:0 4px}
+ .setup select{padding-left:6px;padding-right:17px}
+ .difficulty:after{right:6px;padding:2px}
+}

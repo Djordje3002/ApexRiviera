@@ -1,4 +1,4 @@
-import {lineAt,limit} from './race.js?v=4';
+import {lineAt,limit} from './race.js?v=5';
 import * as T from './vendor/three.module.js';
 
 // A single periodic texture stores aggregate, water distribution and two

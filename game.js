@@ -1,7 +1,7 @@
-import {createView} from './view.js?v=4';
-import {createAudio} from './audio.js?v=4';
+import {createView} from './view.js?v=5';
+import {createAudio} from './audio.js?v=5';
 import {track,L} from './track.js';
-import {race,step,standings,limit,clamp,gap,message} from './race.js?v=4';
+import {race,step,standings,limit,clamp,gap,message} from './race.js?v=5';
 
 const $=id=>document.getElementById(id);
 const fmt=s=>Math.floor(s/60)+':'+(Math.floor(1000*s)%60000/1000).toFixed(3).padStart(6,'0');
@@ -10,14 +10,17 @@ const hex=n=>'#'+n.toString(16).padStart(6,'0');
 const audio=createAudio(),mouse={x:0,y:0},keys=new Set(),taps=new Map();
 let world,r=race(),state='loading',trial=false,cam=0,muted=false,last=0,modeTime=0,lights=0;
 let pending=0,priorTime=0,format='gp',drag=null;
-const settings={level:1,sensitivity:1,guide:true};
+const settings={level:1,sensitivity:1,guide:true,assisted:false};
 try{
  const s=JSON.parse(localStorage.getItem('apex-driving')||'{}');
  if([0,1,2].includes(s.level))settings.level=s.level;
  if([.8,1,1.2].includes(s.sensitivity))settings.sensitivity=s.sensitivity;
  settings.guide=s.guide!==false;
+ settings.assisted=s.assisted===true;
 }catch{}
 function apply(){
+ r.assisted=settings.assisted;
+ $('steering').selectedIndex=Number(settings.assisted);
  r.guide=settings.guide;r.sensitivity=settings.sensitivity;
  $('guide').setAttribute('aria-pressed',String(r.guide));
  $('guide').textContent='Racing line '+(r.guide?'on':'off');
@@ -31,6 +34,7 @@ function choose(mode){
  $('eventTitle').textContent=mode==='gp'?'Grand Prix':'Knockout';
  $('eventRule').innerHTML=mode==='gp'?'<strong>2</strong> Laps':'Last driver out';
 }
+$('steering').onchange=e=>{settings.assisted=e.target.selectedIndex===1;apply()};
 $('level').onchange=e=>{settings.level=e.target.selectedIndex;apply()};
 $('gp').onclick=()=>choose('gp');$('ko').onclick=()=>choose('ko');
 $('guide').onclick=()=>{settings.guide=!settings.guide;apply();if(state==='race')message(r,$('guide').textContent)};
@@ -101,12 +105,14 @@ function hud(now){
  revs.forEach((el,i)=>el.classList.toggle('lit',i<(state==='lights'?6:Math.floor(15*r.rpm))));
  $('flash').style.opacity=r.impact*.56;
  [...$('lights').children].forEach((el,i)=>el.classList.toggle('lit',i<lights));
- $('instructions').textContent=state==='lights'||(state==='race'&&p.v<1)?auto?'Drag to steer':'Hold W to accelerate':'';
+ $('instructions').textContent=state==='lights'||(state==='race'&&p.v<1)?p.wallSide?'':auto?'Drag to steer':r.assisted?'Hold W to accelerate':'Manual steering  ·  Hold W for gas':'';
  $('callout').textContent=state!=='race'?'':r.rear?'Rear view':r.elapsed<1.15?'GO!':ko&&left<=5?(atRisk?'Pass now':'Cut in')+'  '+Math.ceil(left):r.ttl>0?r.notice:r.draft?'Slipstream':r.mode==='ko'&&r.elapsed<4?'Stay out of last':'';
  const bend=limit(p.s+Math.max(14,p.v*.30));
+ $('steerMeter').firstElementChild.style.left=(50+48*p.steer)+'%';
+ $('steerMeter').classList.toggle('slip',p.slip>.25);
  const warning=p.v>bend+3&&p.v>36;
- $('pulse').textContent=state!=='race'||r.rear?'':warning?'Brake  ·  '+Math.round(bend*3.6)+' km/h':p.boost?'Overtake':'';
- $('pulse').classList.toggle('boost',!warning&&p.boost);
+ $('pulse').textContent=state!=='race'||r.rear?'':p.wallTime>.25?'Steer '+(p.wallSide>0?'left':'right'):warning?'Brake  ·  '+Math.round(bend*3.6)+' km/h':p.boost?'Overtake':'';
+ $('pulse').classList.toggle('boost',!warning&&p.boost&&!p.wallSide);
 }
 function clear(){
  keys.clear();taps.clear();drag=null;r.rear=false;$('stick').hidden=true;
@@ -121,7 +127,7 @@ function mode(next){
 function start(tt){
  if(!world)return;
  audio.unlock();trial=tt;r=race(tt?'trial':format,settings.level);r.p.color=paint;apply();
- pending=0;world.ghost.reset();auto=touch.matches;lights=0;
+ pending=0;world.ghost.reset(r.assisted);auto=touch.matches;lights=0;
  clear();mode('lights');
 }
 function show(title,body,resume,tag='Apex Riviera'){
@@ -151,13 +157,14 @@ function complete(){
    lines.push('Clean passes   '+r.passes);
  }
  lines.push('Top speed   '+Math.round(r.top*3.6)+' km/h');
- const tag=trial?'Time trial':(ko?'Knockout':'Riviera Grand Prix')+'  ·  '+$('level').value;
+ const tag=trial?'Time trial  ·  '+$('steering').value:(ko?'Knockout':'Riviera Grand Prix')+'  ·  '+$('level').value;
  show(trial?(record?'New best':'Finish'):(pos===1?'Victory':'P'+pos+' / 8'),lines.join('\n'),'Race again',tag);
 }
 function controls(){
  const keyboard='W / ↑   Gas     S / ↓   Brake     A / D   Steer\nSpace   Boost     C   Camera     Q   Look back\nL   Racing line     Esc   Pause     M   Sound';
  const mobile='Auto throttle is on. Drag sideways on the road or tap the arrows to steer. Hold ▤ to brake and ϟ to boost.';
- return (touch.matches?mobile:keyboard)+'\n\nFollow the arrows. Lift on amber and brake on red. Clean passes and braking refill boost.'+
+ const tip=settings.assisted?'Steering follows bends. Steer to adjust your line.':'Steer through each bend. Release to hold your heading. Tap the opposite direction to straighten up.';
+ return (touch.matches?mobile:keyboard)+'\n\n'+tip+' Brake before turning and ease off as you turn.'+
  (state==='help'?'\n\nKnockout drops the last car after 22s, then every 14s. Time trial saves your best ghost.':'');
 }
 function sound(){
@@ -167,7 +174,7 @@ function sound(){
 function camera(){cam=1-cam;needsFrame=true}
 $('start').onclick=()=>start(false);$('trial').onclick=()=>start(true);
 $('continue').onclick=resume;$('restart').onclick=()=>start(trial);
-$('home').onclick=()=>{trial=false;cam=0;lights=0;r=race();r.p.color=paint;$('flash').style.opacity=0;mode('grid')};
+$('home').onclick=()=>{trial=false;cam=0;lights=0;r=race();r.p.color=paint;apply();$('flash').style.opacity=0;mode('grid')};
 $('pause').onclick=stop;$('sound').onclick=sound;$('camera').onclick=camera;
 $('help').onclick=()=>{mode('help');show('Controls',controls(),'Back')};
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mouse.x=e.clientX/innerWidth-.5;mouse.y=e.clientY/innerHeight-.5}});

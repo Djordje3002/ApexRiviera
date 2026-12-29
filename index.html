@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#121318">
 <title>Apex Riviera · Grand Prix</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=5">
 <link rel="icon" href="mark.svg">
 </head>
 <body data-mode="loading">
@@ -28,6 +28,10 @@
       <button id="ko" aria-pressed="false">Knockout</button>
     </div>
     <div class="difficulty"><select id="level" aria-label="Difficulty"><option>Rookie</option><option selected>Sport</option><option>Pro</option></select></div>
+    <div class="difficulty drive">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.4"/><path d="M3 10l7 1m4 0 7-1m-9 4v7"/></svg>
+      <select id="steering" aria-label="Steering mode" title="Steering mode"><option>Manual</option><option>Assisted</option></select>
+    </div>
   </div>
   <div class="actions">
    <button class="primary" id="start">Start race <span>→</span></button>
@@ -47,7 +51,7 @@
   <div id="pulse"></div>
   <canvas id="map" width="430" height="440" aria-label="Track map"></canvas>
   <div id="dial"><div id="revs"></div><div class="speed"><b id="gear"></b><strong id="speed"></strong><label>KM/H</label></div>
-   <div class="charge"><span>ϟ ERS</span><div><b id="energy"></b></div><span id="percent"></span></div>
+   <div id="steerMeter" aria-hidden="true"><i></i></div><div class="charge"><span>ϟ ERS</span><div><b id="energy"></b></div><span id="percent"></span></div>
   </div>
   <div id="touch">
     <div><button data-key="KeyA" aria-label="Left">‹</button><button data-key="KeyD" aria-label="Right">›</button></div>
@@ -66,5 +70,5 @@
   </div>
 </section>
 <div id="loader"><img src="mark.svg" alt=""><b>APEX</b><span id="status">Preparing the grid…</span></div>
-<script type="module" src="game.js?v=4"></script>
+<script type="module" src="game.js?v=5"></script>
 </body></html>

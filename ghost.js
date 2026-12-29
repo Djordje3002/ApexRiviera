@@ -5,7 +5,7 @@ import {createFormula} from './formula.js?v=4';
 const START=-64, KEY='apex.riviera.ghost.v1.'+L;
 // Eight bytes per sample: milliseconds, distance in 5 cm steps, lateral mm.
 // The precise finish time is kept separately to preserve close finishes.
-function store(samples,best){
+function store(samples,best,key){
   const buf=new DataView(new ArrayBuffer(8*samples.length));
   samples.forEach(({t,s,x},i)=>{
     buf.setUint32(i*8,Math.round(t*1000));
@@ -14,11 +14,11 @@ function store(samples,best){
   });
   let raw='';
   for(const b of new Uint8Array(buf.buffer))raw+=String.fromCharCode(b);
-  localStorage.setItem(KEY,JSON.stringify([best,btoa(raw)]));
+  localStorage.setItem(key,JSON.stringify([best,btoa(raw)]));
 }
 
-function load(){
-  const [best,encoded]=JSON.parse(localStorage.getItem(KEY)||'[]');
+function load(key){
+  const [best,encoded]=JSON.parse(localStorage.getItem(key)||'[]');
   if(!Number.isFinite(best)||best<=0||typeof encoded!=='string'||encoded.length>1000000)return [];
   const data=new DataView(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)).buffer);
   if(data.byteLength%8||data.byteLength<16)return [];
@@ -78,10 +78,18 @@ function hologram(scene){
 }
 
 export function createGhost(scene){
-  let replay=[],run,model,previous=0;
-  try{replay=load()}catch{} // Private browsing and damaged saves are recoverable.
+  const sessions=new Map();
+  let replay=[],run,model,previous=0,key;
   const best=()=>replay.length?replay[replay.length-1].t:0;
-  function reset(){
+  function reset(assisted=false){
+    // Retain V4 records for assisted laps. Manual laps have their own best.
+    key=assisted?KEY:KEY+'.manual';
+    if(!sessions.has(key)){
+      let stored=[];
+      try{stored=load(key)}catch{}
+      sessions.set(key,stored);
+    }
+    replay=sessions.get(key);
     run=[{t:0,s:START,x:3.1}];
     previous=0;
     if(model)model.car.visible=false;
@@ -100,7 +108,8 @@ export function createGhost(scene){
     const x=run[run.length-1].x;
     while(run.length>1&&run[run.length-1].t>=t-.001)run.pop();
     replay=run.concat({t,s:L,x});
-    try{store(replay,t)}catch{} // Retain this session's record even without storage.
+    sessions.set(key,replay);
+    try{store(replay,t,key)}catch{} // Retain this session's record even without storage.
     return true;
   }
   function delta(s,t){

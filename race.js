@@ -1,5 +1,5 @@
-import {driver} from './handling.js?v=4';
-import {rival} from './opponents.js?v=4';
+import {driver} from './handling.js?v=5';
+import {rival} from './opponents.js?v=5';
 import {track,L} from './track.js';
 export const laps=2, finish=L*laps;
 export const grid=[
@@ -38,7 +38,8 @@ export function race(mode='gp',difficulty=1){
    brake:false,boost:false,gas:false,finish:0,contact:0,lane:0,commit:0
  }));
  const p=cars[7];
- return {mode,difficulty,cars:mode==='trial'?[p]:cars,p,elapsed:0,lap:1,lapStart:0,
+ p.heading=0;p.fy=0;p.yaw=0;p.wallSide=0;p.wallTime=0;
+ return {mode,difficulty,assisted:false,cars:mode==='trial'?[p]:cars,p,elapsed:0,lap:1,lapStart:0,
   splits:[],energy:1,impact:0,notice:'',ttl:0,draft:false,gear:1,rpm:0,shake:0,skid:0,
   nextCut:22,position:mode==='trial'?1:8,ended:false,top:0,passes:0,combo:0,lastPass:-10,
   sector:0,sectorStart:0,sectors:[],boostLock:false,bump:0,boostTime:0,turnAge:0,
@@ -97,6 +98,43 @@ function raceControl(r,old,dt){
 // ground per metre of centreline than the outside.
 const scaleAt=c=>clamp(1-track.curve(c.s)*c.x,.82,1.18);
 const forward=c=>Math.sqrt(Math.max(0,c.v*c.v-c.side*c.side));
+// Integrate the car in its own frame. The track supplies coordinates only.
+// Heading is relative to the tangent. Subtracting the exact change of
+// tangent after each step keeps world heading constant with a centred wheel.
+const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function moveManual(p,dt){
+ const course=track.heading(p.s);
+ const rotation=p.v>.05?p.fy*dt/p.v:0;
+ const distance=p.v*dt;
+ const mid=p.heading+.5*rotation;
+ const halfway=p.s+.5*distance*Math.cos(mid)/scaleAt(p);
+ const midAngle=mid-wrapAngle(track.heading(halfway)-course);
+ const dx=distance*Math.sin(midAngle);
+ const radius=1-track.curve(halfway)*(p.x+dx*.5);
+ p.s+=distance*Math.cos(midAngle)/clamp(radius,.78,1.22);
+ p.x+=dx;
+ p.heading=wrapAngle(p.heading+rotation-wrapAngle(track.heading(p.s)-course));
+ p.side=p.v*Math.sin(p.heading);
+ p.slipAngle=approach(p.slipAngle||0,clamp(p.fy*.00075,-.033,.033),16,dt);
+ p.yaw=p.heading+p.slipAngle;
+}
+function scrapeDrag(p,dt){
+ const sign=p.wallSide;
+ if(!sign)return;
+ if(p.steer*sign<-.035||p.x*sign<8.38||p.side*sign<-.35){
+   p.wallSide=0;p.wallTime=0;return;
+ }
+ p.wallTime+=dt;
+ const load=clamp((p.wallTime-.07)/.28,0,1);
+ p.v=Math.max(0,p.v-dt*load*(29+.38*p.v));
+ p.side=p.v*Math.sin(p.heading);
+}
+function rebound(r,c){
+ if(c!==r.p||r.assisted)return;
+ c.heading=Math.atan2(c.side,forward(c));
+ c.yaw=c.heading;
+ c.slipAngle=0;
+}
 function touch(r,c,force,side=0){
  if(c===r.p&&force>.45){
    if(!c.contact||force>4)r.impact=Math.max(r.impact,clamp(.08+force*.058,0,1));
@@ -114,15 +152,20 @@ function wall(r,c){
  // Remove the normal component and a little tangential energy for scraping.
  // A glancing touch should not feel like a head-on crash.
  const tangent=forward(c);
- c.side=-sign*.16*closing;
+ if(c===r.p&&!r.assisted&&sign*c.steer>=-.035){
+   // The wall absorbs the velocity normal to its face. A driver pushing
+   // into it must steer off the barrier to regain traction.
+   c.side=0;c.wallSide=sign;
+ }else c.side=-sign*.16*closing;
  c.v=Math.hypot(Math.max(0,tangent-.42*closing),c.side);
+ rebound(r,c);
  touch(r,c,closing,sign);
 }
 // Find the minimum separation of the two oriented chassis. Test each
 // car's longitudinal and lateral axes in the same local tangent plane.
 function contact(r,a,b){
  const ds=gap(a,b),dx=a.x-b.x;
- if(Math.abs(ds)>7.2||Math.abs(dx)>4.3)return;
+ if(Math.abs(ds)>7.2||Math.abs(dx)>5.55)return;
  const scaleA=scaleAt(a),scaleB=scaleAt(b),dz=ds*(scaleA+scaleB)*.5;
  const halfTurn=.5*ds*track.curve(b.s+ds*.5);
  const aa=(a.yaw||0)+halfTurn,ab=(b.yaw||0)-halfTurn;
@@ -157,6 +200,7 @@ function contact(r,a,b){
  const loss=2*delta-gain;
  a.v=Math.min(96,Math.hypot(Math.max(0,va+(delta>0?gain:loss)),a.side));
  b.v=Math.min(96,Math.hypot(Math.max(0,vb-(delta<0?gain:loss)),b.side));
+ rebound(r,a);rebound(r,b);
  touch(r,a,closing);touch(r,b,closing);
 }
 export function step(r,u,dt){
@@ -164,6 +208,7 @@ export function step(r,u,dt){
  if(r.ended||p.finish||dt<=0)return;
  r.elapsed+=dt;r.ttl-=dt;r.clean+=dt;r.impact=Math.max(0,r.impact-dt*3.3);
  driver(r,u,dt);
+ if(!r.assisted)scrapeDrag(p,dt);
  r.top=Math.max(r.top,p.v);
  const cars=r.cars;
  for(const c of cars){
@@ -177,8 +222,11 @@ export function step(r,u,dt){
    }
  }
  for(const c of cars){
-   c.x+=c.side*dt;
-   c.s+=forward(c)*dt/scaleAt(c);
+   if(c===p&&!r.assisted)moveManual(p,dt);
+   else{
+     c.x+=c.side*dt;
+     c.s+=forward(c)*dt/scaleAt(c);
+   }
    wall(r,c);
  }
  const end=r.mode==='gp'?finish:r.mode==='trial'?L:Infinity;

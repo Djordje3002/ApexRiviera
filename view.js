@@ -1,10 +1,10 @@
 import * as T from './vendor/three.module.js';
 import {track,L} from './track.js';
-import {createCircuit} from './circuit.js?v=4';
+import {createCircuit} from './circuit.js?v=5';
 import {createRiviera} from './riviera.js';
 import {createFormula} from './formula.js?v=4';
-import {createGhost} from './ghost.js?v=4';
-import {grid,clamp,gap} from './race.js?v=4';
+import {createGhost} from './ghost.js?v=5';
+import {grid,clamp,gap} from './race.js?v=5';
 const {sin,cos,abs}=Math,lerp=T.MathUtils.lerp;
 function projectedShadow(){
  const c=document.createElement('canvas');c.width=256;c.height=512;
@@ -174,12 +174,13 @@ export async function createView(canvas){
      g.visible=true;g.position.copy(track(car.s,car.x));
      g.rotation.set(track.grade(car.s),-a,0,'YXZ');
      model.rotation.y=base.rotation.y=cast.rotation.y=-drift;
-     model.userData.update(dt,car.v,car.steer*.63+track.curve(car.s)*13,car.brake,car.boost,car);
+     const steering=car===p&&!r.assisted?p.steer:car.steer*.63+track.curve(car.s)*13;
+     model.userData.update(dt,car.v,steering,car.brake,car.boost,car);
      cast.position.set(.46*cos(a)+sin(a),.013,cos(a)-.46*sin(a));
    }
    const easing=1-Math.exp(-dt*6);
    if(menu){follow=0;pull=0;bend=0}
-   follow=lerp(follow,clamp((p.yaw||0)*2.55,-.55,.55),1-Math.exp(-dt*8));pull=lerp(pull,p.boost?1:0,easing);
+   follow=lerp(follow,clamp(p.yaw||0,-.85,.85),1-Math.exp(-dt*14));pull=lerp(pull,p.boost?1:0,easing);
    look=lerp(look,mouse.x,1-Math.exp(-dt*2.4));
    const shake=(r.impact*.092+.024*r.shake)*sin(time*81)+.003*sin(time*49)*p.v/80;
    const preview=10+p.v*.23;
@@ -188,7 +189,15 @@ export async function createView(canvas){
    const tv=cam===1;
    const behind=tv?.19:6.52+portrait*1.75+p.v*.005+pull*.37;
    const up=tv?1.19:1.58+.28*portrait+.0045*p.v;
-   const racePos=position.clone().addScaledVector(front,-behind).addScaledVector(right,tv?0:-follow*.68);
+   // Keep the chase camera behind the driver's heading. Limit the offset
+   // near walls so the camera can't look back through the catch fencing.
+   const angleBack=tv?p.yaw||0:follow*.84;
+   const along=behind*cos(angleBack);
+   const backOffset=clamp(p.x-behind*sin(angleBack)-.5*track.curve(s)*along*along,-9.15,9.15);
+   const distanceScale=clamp(1-track.curve(s)*p.x,.78,1.22);
+   const racePos=track(s-along/distanceScale,backOffset);
+   const gaze=Math.atan2(position.x-racePos.x,racePos.z-position.z)-heading;
+   const chaseYaw=tv?(p.yaw||0):Math.atan2(sin(gaze),cos(gaze));
    racePos.y+=up+shake+.04*r.pressure+(tv?.2:1.2)*(p.pitch||0);
    const desktop=camera.aspect>1;
    const distance=desktop?7.09+Math.max(0,1.74-camera.aspect)*1.9:6.72+portrait*1.93;
@@ -199,7 +208,7 @@ export async function createView(canvas){
    const xPitch=(tv?-.143:-.113+portrait*.008)+(p.pitch||0)*(tv?.65:.22);
    const gridAim=desktop?.242+Math.min(.05,(camera.aspect-1.67)*.073):.021;
    camera.rotation.set(pitch+lerp(xPitch,-.096+portrait*.057,open),
-     -heading+lerp(-turn*(tv?3.2:6.8)-follow*(tv?.29:.061),angle+gridAim,open),
+     -heading+lerp(-chaseYaw-(r.assisted?turn*(tv?3.2:5.6):0),angle+gridAim,open),
      r.impact*.019*sin(time*67)+(p.roll||0)*(tv?.38:.17)-clamp(turn*p.v*.026,-.02,.02),'YXZ');
    camera.fov=lerp((tv?63:46)+portrait*6+p.v*.065+3.8*pull,39+portrait*19+10*(1-T.MathUtils.smoothstep(camera.aspect,1.04,1.70)),open);
    if(r.rear&&state==='race'){
